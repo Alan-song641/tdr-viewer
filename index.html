@@ -92,9 +92,14 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
 .scene-label {
   position: absolute; left: 17px; top: 15px; max-width: calc(100% - 34px);
   overflow-wrap: anywhere; pointer-events: none; color: #e6f5ff;
+  padding: 7px 10px; border-radius: 6px; background: #101e30cf;
 }
 .scene-label strong { display: block; font-size: 15px; font-weight: 665; }
 .scene-label span { color: #a8becd; display: block; font-size: 11px; margin-top: 4px; }
+.contact-values { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 10px; font-size: 11px; }
+.contact-values:empty { display: none; }
+.contact-values dt { overflow-wrap: anywhere; }
+.contact-values dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .stage.mesh-preview #scene-summary::after { content: " · 网格移动预览"; color: #9de8db; }
 .scale-hud {
   position: absolute; bottom: 16px; left: 18px; color: #d0e4ed; font-size: 11px;
@@ -228,7 +233,8 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
             <button data-view="xz" aria-pressed="false">XZ</button>
             <button data-view="yz" aria-pressed="false">YZ</button>
           </div>
-          <button id="fit" class="tool" title="把可见结构缩放到视窗内">适应视窗</button>
+          <button id="fit" class="tool" title="按原始比例查看所有可见区域">全貌</button>
+          <button id="focus-detail" class="tool" title="聚焦本文件原生节点集中的区域" hidden>网格密集区</button>
         </div>
         <div class="group">
           <div class="segmented" aria-label="网格显示方式">
@@ -244,7 +250,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
       </div>
       <div id="stage" class="stage">
         <div id="stage-empty" class="stage-empty">拖入 TDR 文件</div>
-        <div id="scene-label" class="scene-label" hidden><strong id="scene-title"></strong><span id="scene-summary"></span></div>
+        <div id="scene-label" class="scene-label" hidden><strong id="scene-title"></strong><span id="scene-summary"></span><span id="framing"></span></div>
         <div id="scale-hud" class="scale-hud" hidden></div>
         <canvas class="axis-hud" id="axis-hud" width="54" height="54" aria-hidden="true" hidden></canvas>
         <div id="stage-note" class="stage-note" hidden></div>
@@ -289,6 +295,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
         <div class="actions">
           <button id="show-all" class="small">全显</button>
           <button id="hide-all" class="small">全隐藏</button>
+          <button id="focus-region" class="small" title="在区域列表或图中选中一项后放大" disabled>聚焦所选区</button>
         </div>
         <div id="materials-list" class="material-list"></div>
       </section>
@@ -299,6 +306,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
           <select id="field-state"></select>
           <label for="field-choice" class="field-label">物理量</label>
           <select id="field-choice"></select>
+          <button id="field-regions" class="small" hidden>只看场量所在区</button>
           <label for="field-component" id="field-component-label" class="field-label" hidden>显示分量</label>
           <select id="field-component" hidden></select>
           <label for="field-scale" class="field-label">色标</label>
@@ -321,12 +329,14 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
         <h2 id="pick-title">拾取与测量</h2>
         <p id="pick-details" class="inspector-main">点击图中的材料或电极查看名称和原生坐标。</p>
         <code id="pick-coords" class="inspector-coords"></code>
+        <dl id="contact-values" class="contact-values"></dl>
       </section>
     </aside>
   </div>
   <details class="credits">
     <summary>格式支持与开源组件</summary>
-    <p>支持已验证的 Ogawa 和 HDF5 TDR 结构。剖面上的四面体场量按单元插值。网格较密时，移动视角会临时抽样绘制网格线，停下后恢复完整显示。</p>
+    <p>可读取 Ogawa 和 HDF5 TDR 中的点、线、面、四面体和引用面表的边界。四面体剖面显示插值后的节点场。点选电极可查看文件中保存的端口量。</p>
+    <p>各轴使用同一比例。局部网格明显集中的结构会自动放大该区域，点「全貌」可查看完整范围。界面可在「材料与区域」中单独勾选。旋转大型线框时会临时简化网格线，停下后恢复。</p>
     <p><a href="https://github.com/alembic/alembic/wiki/Ogawa-Specification" target="_blank" rel="noreferrer">Ogawa 容器</a> · <a href="https://github.com/101arrowz/fzstd" target="_blank" rel="noreferrer">fzstd 0.1.1</a> · <a href="https://github.com/usnistgov/h5wasm" target="_blank" rel="noreferrer">h5wasm 0.10.2</a> · <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js r180</a></p>
     <pre id="license-text">Three.js r180
 
@@ -525,7 +535,6 @@ and/or accompanying materials:
 </main>
 <script type="module">var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
-var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __esm = (fn, res) => function __init() {
   return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
 };
@@ -533,9 +542,8 @@ var __export = (target, all2) => {
   for (var name in all2)
     __defProp(target, name, { get: all2[name], enumerable: true });
 };
-var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/h5wasm/dist/esm/hdf5_util.js
+// node_modules/h5wasm/dist/esm/hdf5_util.js
 async function Module(moduleArg = {}) {
   var moduleRtn;
   var Module3 = moduleArg;
@@ -24991,14 +24999,14 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
         });
       });
     }
-    wasmBinaryFile ?? (wasmBinaryFile = findWasmBinary());
+    wasmBinaryFile ??= findWasmBinary();
     var result = await instantiateAsync(wasmBinary, wasmBinaryFile, info);
     var exports = receiveInstantiationResult(result);
     return exports;
   }
   class ExitStatus {
+    name = "ExitStatus";
     constructor(status2) {
-      __publicField(this, "name", "ExitStatus");
       this.message = `Program terminated with exit(${status2})`;
       this.status = status2;
     }
@@ -25266,7 +25274,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
         } else {
           continue;
         }
-        GOT[symName] ?? (GOT[symName] = new WebAssembly.Global({ value: "i32", mutable: true }));
+        GOT[symName] ??= new WebAssembly.Global({ value: "i32", mutable: true });
         GOT[symName].value = newValue;
       }
     }
@@ -25376,7 +25384,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
         if (!(prop in stubs)) {
           var resolved;
           stubs[prop] = (...args) => {
-            resolved || (resolved = resolveSymbol(prop));
+            resolved ||= resolveSymbol(prop);
             return resolved(...args);
           };
         }
@@ -25797,7 +25805,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     if (FS2.isBlkdev(mode) || FS2.isFIFO(mode)) {
       throw new FS2.ErrnoError(63);
     }
-    MEMFS.ops_table || (MEMFS.ops_table = { dir: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr, lookup: MEMFS.node_ops.lookup, mknod: MEMFS.node_ops.mknod, rename: MEMFS.node_ops.rename, unlink: MEMFS.node_ops.unlink, rmdir: MEMFS.node_ops.rmdir, readdir: MEMFS.node_ops.readdir, symlink: MEMFS.node_ops.symlink }, stream: { llseek: MEMFS.stream_ops.llseek } }, file: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr }, stream: { llseek: MEMFS.stream_ops.llseek, read: MEMFS.stream_ops.read, write: MEMFS.stream_ops.write, mmap: MEMFS.stream_ops.mmap, msync: MEMFS.stream_ops.msync } }, link: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr, readlink: MEMFS.node_ops.readlink }, stream: {} }, chrdev: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr }, stream: FS2.chrdev_stream_ops } });
+    MEMFS.ops_table ||= { dir: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr, lookup: MEMFS.node_ops.lookup, mknod: MEMFS.node_ops.mknod, rename: MEMFS.node_ops.rename, unlink: MEMFS.node_ops.unlink, rmdir: MEMFS.node_ops.rmdir, readdir: MEMFS.node_ops.readdir, symlink: MEMFS.node_ops.symlink }, stream: { llseek: MEMFS.stream_ops.llseek } }, file: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr }, stream: { llseek: MEMFS.stream_ops.llseek, read: MEMFS.stream_ops.read, write: MEMFS.stream_ops.write, mmap: MEMFS.stream_ops.mmap, msync: MEMFS.stream_ops.msync } }, link: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr, readlink: MEMFS.node_ops.readlink }, stream: {} }, chrdev: { node: { getattr: MEMFS.node_ops.getattr, setattr: MEMFS.node_ops.setattr }, stream: FS2.chrdev_stream_ops } };
     var node2 = FS2.createNode(parent, name, mode, dev);
     if (FS2.isDir(node2.mode)) {
       node2.node_ops = MEMFS.ops_table.dir.node;
@@ -26304,7 +26312,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
   } };
   var WORKERFS = { DIR_MODE: 16895, FILE_MODE: 33279, reader: null, mount(mount) {
     assert(ENVIRONMENT_IS_WORKER);
-    WORKERFS.reader ?? (WORKERFS.reader = new FileReaderSync());
+    WORKERFS.reader ??= new FileReaderSync();
     var root = WORKERFS.createNode(null, "/", WORKERFS.DIR_MODE, 0);
     var createdParents = {};
     function ensureParent(path) {
@@ -26312,7 +26320,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
       var parent = root;
       for (var i2 = 0; i2 < parts.length - 1; i2++) {
         var curr = parts.slice(0, i2 + 1).join("/");
-        createdParents[curr] || (createdParents[curr] = WORKERFS.createNode(parent, parts[i2], WORKERFS.DIR_MODE, 0));
+        createdParents[curr] ||= WORKERFS.createNode(parent, parts[i2], WORKERFS.DIR_MODE, 0);
         parent = createdParents[curr];
       }
       return parent;
@@ -26450,14 +26458,12 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     FS_preloadFile(parent, name, url, canRead, canWrite, dontCreateFile, canOwn, preFinish).then(onload).catch(onerror);
   };
   var FS2 = { root: null, mounts: [], devices: {}, streams: [], nextInode: 1, nameTable: null, currentPath: "/", initialized: false, ignorePermissions: true, filesystems: null, syncFSRequests: 0, readFiles: {}, ErrnoError: class {
+    name = "ErrnoError";
     constructor(errno) {
-      __publicField(this, "name", "ErrnoError");
       this.errno = errno;
     }
   }, FSStream: class {
-    constructor() {
-      __publicField(this, "shared", {});
-    }
+    shared = {};
     get object() {
       return this.node;
     }
@@ -26486,12 +26492,12 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
       this.shared.position = val;
     }
   }, FSNode: class {
+    node_ops = {};
+    stream_ops = {};
+    readMode = 292 | 73;
+    writeMode = 146;
+    mounted = null;
     constructor(parent, name, mode, rdev) {
-      __publicField(this, "node_ops", {});
-      __publicField(this, "stream_ops", {});
-      __publicField(this, "readMode", 292 | 73);
-      __publicField(this, "writeMode", 146);
-      __publicField(this, "mounted", null);
       if (!parent) {
         parent = this;
       }
@@ -26525,7 +26531,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     if (!path) {
       throw new FS2.ErrnoError(44);
     }
-    opts.follow_mount ?? (opts.follow_mount = true);
+    opts.follow_mount ??= true;
     if (!PATH.isAbs(path)) {
       path = FS2.cwd() + "/" + path;
     }
@@ -26756,7 +26762,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
   }, doSetAttr(stream, node2, attr) {
     var setattr = stream?.stream_ops.setattr;
     var arg = setattr ? stream : node2;
-    setattr ?? (setattr = node2.node_ops.setattr);
+    setattr ??= node2.node_ops.setattr;
     FS2.checkOpExists(setattr, 63);
     setattr(arg, attr);
   }, chrdev_stream_ops: { open(stream) {
@@ -27059,7 +27065,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     var node2 = stream.node;
     var getattr = stream.stream_ops.getattr;
     var arg = getattr ? stream : node2;
-    getattr ?? (getattr = node2.node_ops.getattr);
+    getattr ??= node2.node_ops.getattr;
     FS2.checkOpExists(getattr, 63);
     return getattr(arg);
   }, lstat(path) {
@@ -27414,9 +27420,9 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     FS2.filesystems = { MEMFS, IDBFS, WORKERFS };
   }, init(input, output, error) {
     FS2.initialized = true;
-    input ?? (input = Module3["stdin"]);
-    output ?? (output = Module3["stdout"]);
-    error ?? (error = Module3["stderr"]);
+    input ??= Module3["stdin"];
+    output ??= Module3["stdout"];
+    error ??= Module3["stderr"];
     FS2.createStandardStreams(input, output, error);
   }, quit() {
     FS2.initialized = false;
@@ -27494,10 +27500,9 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
       FS2.chmod(node2, mode);
     }
   }, createDevice(parent, name, input, output) {
-    var _a;
     var path = PATH.join2(typeof parent == "string" ? parent : FS2.getPath(parent), name);
     var mode = FS_getMode(!!input, !!output);
-    (_a = FS2.createDevice).major ?? (_a.major = 64);
+    FS2.createDevice.major ??= 64;
     var dev = FS2.makedev(FS2.createDevice.major++, 0);
     FS2.registerDevice(dev, { open(stream) {
       stream.seekable = false;
@@ -27552,10 +27557,8 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
     }
   }, createLazyFile(parent, name, url, canRead, canWrite) {
     class LazyUint8Array {
-      constructor() {
-        __publicField(this, "lengthKnown", false);
-        __publicField(this, "chunks", []);
-      }
+      lengthKnown = false;
+      chunks = [];
       get(idx) {
         if (idx > this.length - 1 || idx < 0) {
           return void 0;
@@ -28062,7 +28065,7 @@ k\0\0l\0\0m\0A\xDC\xB3\vn\0A\xEC\xB3\v\x95\xDF\0\0 \0A\x80\xB4\v&\0\0\
   function ___syscall_getdents64(fd, dirp, count2) {
     try {
       var stream = SYSCALLS.getStreamFromFD(fd);
-      stream.getdents || (stream.getdents = FS2.readdir(stream.path));
+      stream.getdents ||= FS2.readdir(stream.path);
       var struct_size = 280;
       var pos = 0;
       var off = FS2.llseek(stream, 0, 1);
@@ -28940,15 +28943,14 @@ ${e}`);
   var __embind_register_class = (rawType, rawPointerType, rawConstPointerType, baseClassRawType, getActualTypeSignature, getActualType, upcastSignature, upcast, downcastSignature, downcast, name, destructorSignature, rawDestructor) => {
     name = AsciiToString(name);
     getActualType = embind__requireFunction(getActualTypeSignature, getActualType);
-    upcast && (upcast = embind__requireFunction(upcastSignature, upcast));
-    downcast && (downcast = embind__requireFunction(downcastSignature, downcast));
+    upcast &&= embind__requireFunction(upcastSignature, upcast);
+    downcast &&= embind__requireFunction(downcastSignature, downcast);
     rawDestructor = embind__requireFunction(destructorSignature, rawDestructor);
     var legalFunctionName = makeLegalFunctionName(name);
     exposePublicSymbol(legalFunctionName, function() {
       throwUnboundTypeError(`Cannot construct ${name} due to unbound types`, [baseClassRawType]);
     });
     whenDependentTypesAreResolved([rawType, rawPointerType, rawConstPointerType], baseClassRawType ? [baseClassRawType] : [], (base) => {
-      var _a;
       base = base[0];
       var baseClass;
       var basePrototype;
@@ -28975,7 +28977,7 @@ ${e}`);
       constructor.prototype = instancePrototype;
       var registeredClass = new RegisteredClass(name, constructor, instancePrototype, rawDestructor, baseClass, getActualType, upcast, downcast);
       if (registeredClass.baseClass) {
-        (_a = registeredClass.baseClass).__derivedClasses ?? (_a.__derivedClasses = []);
+        registeredClass.baseClass.__derivedClasses ??= [];
         registeredClass.baseClass.__derivedClasses.push(registeredClass);
       }
       var referenceConverter = new RegisteredPointer(name, registeredClass, true, false, false);
@@ -29454,7 +29456,7 @@ ${e}`);
     return str;
   };
   var stringToUTF16 = (str, outPtr, maxBytesToWrite) => {
-    maxBytesToWrite ?? (maxBytesToWrite = 2147483647);
+    maxBytesToWrite ??= 2147483647;
     if (maxBytesToWrite < 2) return 0;
     maxBytesToWrite -= 2;
     var startPtr = outPtr;
@@ -29479,7 +29481,7 @@ ${e}`);
     return str;
   };
   var stringToUTF32 = (str, outPtr, maxBytesToWrite) => {
-    maxBytesToWrite ?? (maxBytesToWrite = 2147483647);
+    maxBytesToWrite ??= 2147483647;
     if (maxBytesToWrite < 4) return 0;
     var startPtr = outPtr;
     var endPtr = startPtr + maxBytesToWrite - 4;
@@ -30278,12 +30280,12 @@ ${e}`);
 }
 var hdf5_util_default;
 var init_hdf5_util = __esm({
-  "../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/h5wasm/dist/esm/hdf5_util.js"() {
+  "node_modules/h5wasm/dist/esm/hdf5_util.js"() {
     hdf5_util_default = Module;
   }
 });
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/h5wasm/dist/esm/hdf5_hl.js
+// node_modules/h5wasm/dist/esm/hdf5_hl.js
 var hdf5_hl_exports = {};
 __export(hdf5_hl_exports, {
   ACCESS_MODES: () => ACCESS_MODES,
@@ -30810,7 +30812,7 @@ function create_nested_array(value, shape) {
 }
 var Module2, FS, ready, ACCESS_MODES, LIBVER_BOUNDS_MAP, H5S_UNLIMITED, int_fmts, float_fmts, fmts_float, fmts_int, OBJECT_TYPE, BrokenSoftLink, ExternalLink, Reference, RegionReference, Attribute, HasAttrs, Datatype, Group2, File, calculateHyperslabParams, Dataset, DatasetRegion, h5wasm, hdf5_hl_default;
 var init_hdf5_hl = __esm({
-  "../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/h5wasm/dist/esm/hdf5_hl.js"() {
+  "node_modules/h5wasm/dist/esm/hdf5_hl.js"() {
     init_hdf5_util();
     FS = null;
     ready = hdf5_util_default({ noInitialRun: true }).then((result) => {
@@ -31355,7 +31357,7 @@ var init_hdf5_hl = __esm({
   }
 });
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/fzstd/esm/index.mjs
+// node_modules/fzstd/esm/index.mjs
 var ab = ArrayBuffer;
 var u8 = Uint8Array;
 var u16 = Uint16Array;
@@ -31976,7 +31978,7 @@ function decompress(dat, buf) {
   return cct(bufs, ol);
 }
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/tdr-data.mjs
+// tdr-data.mjs
 var textDecoder = new TextDecoder();
 var dataFlag = 1n << 63n;
 var signatureHdf5 = [137, 72, 68, 70, 13, 10, 26, 10];
@@ -31987,10 +31989,10 @@ function fileFormat(bytes) {
 }
 var viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 var toText = (bytes) => textDecoder.decode(bytes).replace(/\0+$/, "");
-function numericArray(bytes, width, getter) {
+function numericArray(bytes, width, getter, ArrayType) {
   if (bytes.length % width) throw Error("TDR \u6570\u503C\u8BB0\u5F55\u957F\u5EA6\u4E0D\u5B8C\u6574\u3002");
   const view = viewOf(bytes);
-  const values = width === 8 ? new Float64Array(bytes.length / width) : new Int32Array(bytes.length / width);
+  const values = new ArrayType(bytes.length / width);
   for (let i = 0; i < values.length; i++) values[i] = view[getter](i * width, true);
   return values;
 }
@@ -32102,15 +32104,21 @@ var OgawaArchive = class {
     if (kind === "group") return this.properties(property.slot);
     const bytes = this.sample(property.slot);
     if (kind === "text") return toText(bytes);
-    if (kind === "doubles") return numericArray(bytes, 8, "getFloat64");
-    if (kind === "ints") return numericArray(bytes, 4, "getInt32");
+    if (kind === "numbers") {
+      if (property.pod === 11) return numericArray(bytes, 8, "getFloat64", Float64Array);
+      if (property.pod === 10) return numericArray(bytes, 4, "getFloat32", Float32Array);
+      if (property.pod === 6) return numericArray(bytes, 4, "getInt32", Int32Array);
+      if (property.pod === 5) return numericArray(bytes, 4, "getUint32", Uint32Array);
+      return fallback;
+    }
+    if (kind === "ints") return numericArray(bytes, 4, "getInt32", Int32Array);
     if (kind === "index-map") {
       if (bytes.length % 8) throw Error("TDR \u533A\u57DF\u9876\u70B9\u6620\u5C04\u957F\u5EA6\u4E0D\u5B8C\u6574\u3002");
       const view2 = viewOf(bytes);
       return Array.from({ length: bytes.length / 8 }, (_, i) => Number(view2.getBigUint64(8 * i, true)));
     }
     const view = viewOf(bytes);
-    if (kind === "real") return view.getFloat64(0, true);
+    if (kind === "real") return property.pod === 10 ? view.getFloat32(0, true) : view.getFloat64(0, true);
     if (bytes.length === 8) return Number(view.getBigInt64(0, true));
     if (bytes.length === 1) return view.getUint8(0);
     return view.getInt32(0, true);
@@ -32191,7 +32199,7 @@ function appendElements(region, part, geometryFaces, vertexCount, ogawa, vertexM
       }
       validateVertices(data2, vertexCount);
       if (type === 5) {
-        tetBuffer ?? (tetBuffer = new Uint32Array(4 * count2));
+        tetBuffer ??= new Uint32Array(4 * count2);
         tetBuffer.set(data2, tetOffset);
         tetOffset += 4;
       } else if (type === 1) region.segments.push(data2);
@@ -32230,38 +32238,51 @@ function finishRegion(region) {
   region.vertices = Array.from(members).sort((a, b) => a - b);
 }
 function makePositions(values, dimension, count2) {
-  if (![2, 3].includes(dimension) || count2 < 1 || values.length !== count2 * dimension) {
-    throw Error("\u6B64\u67E5\u770B\u5668\u8BFB\u53D6\u5E26\u4E8C\u7EF4\u6216\u4E09\u7EF4\u9876\u70B9\u7684 TDR \u51E0\u4F55\u3002");
+  if (![1, 2, 3].includes(dimension) || count2 < 1 || values.length !== count2 * dimension) {
+    throw Error("TDR \u5750\u6807\u8BB0\u5F55\u4E0E\u51E0\u4F55\u58F0\u660E\u7684\u7EF4\u6570\u6216\u9876\u70B9\u6570\u4E0D\u4E00\u81F4\u3002");
   }
   if (!values.every(Number.isFinite)) throw Error("TDR \u9876\u70B9\u542B\u975E\u6709\u9650\u5750\u6807\u3002");
   if (dimension === 3) return values;
   const xyz = new Float64Array(count2 * 3);
   for (let i = 0; i < count2; i++) {
-    xyz[3 * i] = values[2 * i];
-    xyz[3 * i + 1] = values[2 * i + 1];
+    xyz[3 * i] = values[dimension * i];
+    if (dimension === 2) xyz[3 * i + 1] = values[dimension * i + 1];
   }
   return xyz;
 }
-function addField(fields, state, info, values, regions, vertexCount) {
-  if (!values || !info.name || info.location !== 0 || !ArrayBuffer.isView(values)) return false;
+function constantTuple(structure, minimum, maximum) {
+  if (structure === 0) return Number.isFinite(minimum) && minimum === maximum ? Float64Array.of(minimum) : null;
+  if (structure === 1 && minimum && maximum && minimum.length === maximum.length && [1, 2, 3].includes(minimum.length) && minimum.every((x, i) => Number.isFinite(x) && x === maximum[i])) {
+    return Float64Array.from(minimum);
+  }
+  return null;
+}
+function addDataset(fields, contactValues, state, info, values, regions, vertexCount) {
+  if (!values || !info.name || !ArrayBuffer.isView(values)) return false;
   const region = regions.find((item) => item.id === info.region);
+  if (info.location === 4 && region?.contact && info.structure === 0 && info.count === 1 && values.length === 1 && Number.isFinite(values[0])) {
+    contactValues.push({ region: region.id, state, name: info.name, value: values[0], unit: info.unit });
+    return true;
+  }
+  if (info.location !== 0) return false;
   const useGlobal = info.region === -1 || info.region === 4294967295;
   const count2 = useGlobal ? vertexCount : region?.vertices.length;
-  const constant = info.constant && values.length === 1;
-  const components = constant ? 1 : values.length / count2;
-  if (![1, 2, 3].includes(components) || !useGlobal && region.contact) return false;
+  if (!count2) return false;
+  const constant = Boolean(info.constant);
+  const components = constant ? values.length : values.length / count2;
+  if (![1, 2, 3].includes(components)) return false;
   const key = JSON.stringify([state, info.name, info.unit, components]);
   if (!fields.has(key)) {
     fields.set(key, { state, name: info.name, unit: info.unit, components, groups: /* @__PURE__ */ new Map() });
   }
   const field2 = fields.get(key);
   if (useGlobal) {
-    for (const item of regions.filter((candidate) => !candidate.contact)) {
+    for (const item of regions) {
       field2.groups.set(item.id, { values, index: null, constant });
     }
   } else {
     if (!constant) {
-      region.fieldIndex ?? (region.fieldIndex = new Map(region.vertices.map((vertex2, i) => [vertex2, i])));
+      region.fieldIndex ??= new Map(region.vertices.map((vertex2, i) => [vertex2, i]));
     }
     field2.groups.set(region.id, { values, index: region.fieldIndex ?? null, constant });
   }
@@ -32279,7 +32300,7 @@ function readOgawa(bytes) {
     const { props, children } = archive.object(reference);
     const dimension = read(props, "dimension");
     const vertexCount = read(props, "number of vertices");
-    const vertices = makePositions(read(props, "vertex", "doubles", []), dimension, vertexCount);
+    const vertices = makePositions(read(props, "vertex", "numbers", []), dimension, vertexCount);
     const nativeFaceCount = read(props, "number of faces", "int", 0);
     const faces = decodePolygonRecords(read(props, "faces", "ints", []), nativeFaceCount, vertexCount);
     const regionObjects = objectsMatching(children, "region").map(([id2, ref]) => [id2, archive.object(ref)]);
@@ -32305,6 +32326,7 @@ function readOgawa(bytes) {
       return region;
     });
     const fields = /* @__PURE__ */ new Map();
+    const contactValues = [];
     const stateNames = new Map(objectsMatching(children, "state").map(
       ([id2, ref]) => [id2, read(archive.object(ref).props, "name", "text", "state_" + id2)]
     ));
@@ -32313,20 +32335,21 @@ function readOgawa(bytes) {
       const state = archive.object(ref);
       for (const [, datasetRef] of objectsMatching(state.children, "dataset")) {
         const item = archive.object(datasetRef).props;
-        const record = item.get("values");
-        const minimum = read(item, "min", "real");
-        const constant = read(item, "constant values") === 1 && read(item, "structure type") === 0 && Number.isFinite(minimum) && minimum === read(item, "max", "real");
-        const values = constant ? new Float64Array([minimum]) : record?.pod === 11 ? read(item, "values", "doubles") : record?.pod === 6 ? read(item, "values", "ints") : null;
-        if (!addField(fields, read(state.props, "name", "text", stateNames.get(id2) ?? "state_" + id2), {
+        const structure = read(item, "structure type");
+        const constant = read(item, "constant values") === 1 && (structure === 1 ? constantTuple(structure, read(item, "min vector", "numbers"), read(item, "max vector", "numbers")) : constantTuple(structure, read(item, "min", "real"), read(item, "max", "real")));
+        const values = constant || read(item, "values", "numbers");
+        if (!addDataset(fields, contactValues, read(state.props, "name", "text", stateNames.get(id2) ?? "state_" + id2), {
           name: read(item, "name", "text"),
           region: read(item, "region", "int", fallbackRegion),
           location: read(item, "location type"),
+          count: read(item, "number of values"),
+          structure,
           unit: read(item, "unit:name", "text", ""),
           constant
         }, values, regions, vertexCount)) skipped++;
       }
     }
-    for (const [id2, ref] of objectsMatching(children, "state")) addState(id2, ref);
+    for (const [id2, ref] of objectsMatching(children, "state")) addState(id2, ref, -1);
     for (const [region, item] of regionObjects) {
       for (const [id2, ref] of objectsMatching(item.children, "state")) addState(id2, ref, region);
     }
@@ -32341,6 +32364,7 @@ function readOgawa(bytes) {
       regions,
       nativeFaceCount,
       fields: [...fields.values()],
+      contactValues,
       skipped
     };
   });
@@ -32349,6 +32373,9 @@ function readOgawa(bytes) {
 function attribute(group, key, fallback) {
   const value = group.attrs[key]?.value;
   return typeof value === "bigint" ? Number(value) : value ?? fallback;
+}
+function numberedChildren(group, prefix) {
+  return objectsMatching(new Map(group.keys().map((key) => [key, key])), prefix);
 }
 function readHdf5(file) {
   const collection = file.get("collection");
@@ -32363,8 +32390,8 @@ function readHdf5(file) {
     const children = new Map(group.keys().map((key2) => [key2, key2]));
     const nativeFaceCount = attribute(group, "number of faces", 0);
     const faces = decodePolygonRecords(group.get("faces")?.value ?? [], nativeFaceCount, vertexCount);
-    const regions = objectsMatching(children, "region").map(([id2, key2]) => {
-      const item = group.get(key2);
+    const regionGroups = objectsMatching(children, "region").map(([id2, key2]) => [id2, group.get(key2)]);
+    const regions = regionGroups.map(([id2, item]) => {
       const region = initializeRegion(
         id2,
         attribute(item, "name", "Region " + id2),
@@ -32374,28 +32401,38 @@ function readHdf5(file) {
       const map = item.keys().includes("vertex index map") ? item.get("vertex index map").value : null;
       const vertexMap = map ? Array.from(map, Number) : null;
       if (vertexMap) region.vertexOrder = vertexMap;
-      for (const key3 of item.keys().filter((name) => /^elements_\d+$/.test(name))) {
-        const part = item.get(key3);
+      for (const key2 of item.keys().filter((name) => /^elements_\d+$/.test(name))) {
+        const part = item.get(key2);
         appendElements(region, { count: attribute(part, "number of elements"), indices: part.value }, faces, vertexCount, false, vertexMap);
       }
       finishRegion(region);
       return region;
     });
     const fields = /* @__PURE__ */ new Map();
+    const contactValues = [];
     let skipped = 0;
-    for (const [id2, key2] of objectsMatching(children, "state")) {
-      const state = group.get(key2);
-      for (const key3 of state.keys().filter((name) => /^dataset_\d+$/.test(name))) {
-        const dataset = state.get(key3);
-        const value2 = dataset.get("values")?.value;
+    const stateNames = new Map(objectsMatching(children, "state").map(([id2, key2]) => [id2, attribute(group.get(key2), "name", key2)]));
+    function readState(state, id2, region) {
+      for (const [, key2] of numberedChildren(state, "dataset")) {
+        const dataset = state.get(key2);
+        const structure = attribute(dataset, "structure type");
+        const constant = attribute(dataset, "constant values") === 1 && (structure === 1 ? constantTuple(structure, attribute(dataset, "min vector"), attribute(dataset, "max vector")) : constantTuple(structure, attribute(dataset, "min"), attribute(dataset, "max")));
+        const value2 = constant || dataset.get("values")?.value;
         const flatValues = Array.isArray(value2) && value2.every(Array.isArray) ? Float64Array.from(value2.flat()) : value2;
-        if (!addField(fields, attribute(state, "name", "state_" + id2), {
+        if (!addDataset(fields, contactValues, attribute(state, "name", stateNames.get(id2) ?? "state_" + id2), {
           name: attribute(dataset, "name"),
-          region: attribute(dataset, "region", -1),
+          region: attribute(dataset, "region", region),
           location: attribute(dataset, "location type"),
-          unit: attribute(dataset, "unit:name", "")
+          count: attribute(dataset, "number of values"),
+          structure,
+          unit: attribute(dataset, "unit:name", ""),
+          constant
         }, flatValues, regions, vertexCount)) skipped++;
       }
+    }
+    for (const [id2, key2] of objectsMatching(children, "state")) readState(group.get(key2), id2, -1);
+    for (const [region, item] of regionGroups) {
+      for (const [id2, key2] of numberedChildren(item, "state")) readState(item.get(key2), id2, region);
     }
     return {
       id,
@@ -32408,6 +32445,7 @@ function readHdf5(file) {
       regions,
       nativeFaceCount,
       fields: [...fields.values()],
+      contactValues,
       skipped
     };
   });
@@ -32415,7 +32453,7 @@ function readHdf5(file) {
   return { format: "HDF5", objects };
 }
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/three/build/three.core.js
+// node_modules/three/build/three.core.js
 var REVISION = "180";
 var MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
 var TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
@@ -45723,6 +45761,148 @@ var LineSegments = class extends Line {
     return this;
   }
 };
+var PointsMaterial = class extends Material {
+  /**
+   * Constructs a new points material.
+   *
+   * @param {Object} [parameters] - An object with one or more properties
+   * defining the material's appearance. Any property of the material
+   * (including any property from inherited materials) can be passed
+   * in here. Color values can be passed any type of value accepted
+   * by {@link Color#set}.
+   */
+  constructor(parameters) {
+    super();
+    this.isPointsMaterial = true;
+    this.type = "PointsMaterial";
+    this.color = new Color(16777215);
+    this.map = null;
+    this.alphaMap = null;
+    this.size = 1;
+    this.sizeAttenuation = true;
+    this.fog = true;
+    this.setValues(parameters);
+  }
+  copy(source) {
+    super.copy(source);
+    this.color.copy(source.color);
+    this.map = source.map;
+    this.alphaMap = source.alphaMap;
+    this.size = source.size;
+    this.sizeAttenuation = source.sizeAttenuation;
+    this.fog = source.fog;
+    return this;
+  }
+};
+var _inverseMatrix = /* @__PURE__ */ new Matrix4();
+var _ray = /* @__PURE__ */ new Ray();
+var _sphere = /* @__PURE__ */ new Sphere();
+var _position$2 = /* @__PURE__ */ new Vector3();
+var Points = class extends Object3D {
+  /**
+   * Constructs a new point cloud.
+   *
+   * @param {BufferGeometry} [geometry] - The points geometry.
+   * @param {Material|Array<Material>} [material] - The points material.
+   */
+  constructor(geometry2 = new BufferGeometry(), material = new PointsMaterial()) {
+    super();
+    this.isPoints = true;
+    this.type = "Points";
+    this.geometry = geometry2;
+    this.material = material;
+    this.morphTargetDictionary = void 0;
+    this.morphTargetInfluences = void 0;
+    this.updateMorphTargets();
+  }
+  copy(source, recursive) {
+    super.copy(source, recursive);
+    this.material = Array.isArray(source.material) ? source.material.slice() : source.material;
+    this.geometry = source.geometry;
+    return this;
+  }
+  /**
+   * Computes intersection points between a casted ray and this point cloud.
+   *
+   * @param {Raycaster} raycaster - The raycaster.
+   * @param {Array<Object>} intersects - The target array that holds the intersection points.
+   */
+  raycast(raycaster, intersects2) {
+    const geometry2 = this.geometry;
+    const matrixWorld = this.matrixWorld;
+    const threshold = raycaster.params.Points.threshold;
+    const drawRange = geometry2.drawRange;
+    if (geometry2.boundingSphere === null) geometry2.computeBoundingSphere();
+    _sphere.copy(geometry2.boundingSphere);
+    _sphere.applyMatrix4(matrixWorld);
+    _sphere.radius += threshold;
+    if (raycaster.ray.intersectsSphere(_sphere) === false) return;
+    _inverseMatrix.copy(matrixWorld).invert();
+    _ray.copy(raycaster.ray).applyMatrix4(_inverseMatrix);
+    const localThreshold = threshold / ((this.scale.x + this.scale.y + this.scale.z) / 3);
+    const localThresholdSq = localThreshold * localThreshold;
+    const index = geometry2.index;
+    const attributes = geometry2.attributes;
+    const positionAttribute = attributes.position;
+    if (index !== null) {
+      const start = Math.max(0, drawRange.start);
+      const end = Math.min(index.count, drawRange.start + drawRange.count);
+      for (let i = start, il = end; i < il; i++) {
+        const a = index.getX(i);
+        _position$2.fromBufferAttribute(positionAttribute, a);
+        testPoint(_position$2, a, localThresholdSq, matrixWorld, raycaster, intersects2, this);
+      }
+    } else {
+      const start = Math.max(0, drawRange.start);
+      const end = Math.min(positionAttribute.count, drawRange.start + drawRange.count);
+      for (let i = start, l = end; i < l; i++) {
+        _position$2.fromBufferAttribute(positionAttribute, i);
+        testPoint(_position$2, i, localThresholdSq, matrixWorld, raycaster, intersects2, this);
+      }
+    }
+  }
+  /**
+   * Sets the values of {@link Points#morphTargetDictionary} and {@link Points#morphTargetInfluences}
+   * to make sure existing morph targets can influence this 3D object.
+   */
+  updateMorphTargets() {
+    const geometry2 = this.geometry;
+    const morphAttributes = geometry2.morphAttributes;
+    const keys = Object.keys(morphAttributes);
+    if (keys.length > 0) {
+      const morphAttribute = morphAttributes[keys[0]];
+      if (morphAttribute !== void 0) {
+        this.morphTargetInfluences = [];
+        this.morphTargetDictionary = {};
+        for (let m = 0, ml = morphAttribute.length; m < ml; m++) {
+          const name = morphAttribute[m].name || String(m);
+          this.morphTargetInfluences.push(0);
+          this.morphTargetDictionary[name] = m;
+        }
+      }
+    }
+  }
+};
+function testPoint(point2, index, localThresholdSq, matrixWorld, raycaster, intersects2, object) {
+  const rayPointDistanceSq = _ray.distanceSqToPoint(point2);
+  if (rayPointDistanceSq < localThresholdSq) {
+    const intersectPoint = new Vector3();
+    _ray.closestPointToPoint(point2, intersectPoint);
+    intersectPoint.applyMatrix4(matrixWorld);
+    const distance = raycaster.ray.origin.distanceTo(intersectPoint);
+    if (distance < raycaster.near || distance > raycaster.far) return;
+    intersects2.push({
+      distance,
+      distanceToRay: Math.sqrt(rayPointDistanceSq),
+      point: intersectPoint,
+      index,
+      face: null,
+      faceIndex: null,
+      barycoord: null,
+      object
+    });
+  }
+}
 var DepthTexture = class extends Texture {
   /**
    * Constructs a new depth texture.
@@ -48539,6 +48719,209 @@ var Spherical = class {
     return new this.constructor().copy(this);
   }
 };
+var _startP = /* @__PURE__ */ new Vector3();
+var _startEnd = /* @__PURE__ */ new Vector3();
+var _d1 = /* @__PURE__ */ new Vector3();
+var _d2 = /* @__PURE__ */ new Vector3();
+var _r = /* @__PURE__ */ new Vector3();
+var _c1 = /* @__PURE__ */ new Vector3();
+var _c2 = /* @__PURE__ */ new Vector3();
+var Line3 = class {
+  /**
+   * Constructs a new line segment.
+   *
+   * @param {Vector3} [start=(0,0,0)] - Start of the line segment.
+   * @param {Vector3} [end=(0,0,0)] - End of the line segment.
+   */
+  constructor(start = new Vector3(), end = new Vector3()) {
+    this.start = start;
+    this.end = end;
+  }
+  /**
+   * Sets the start and end values by copying the given vectors.
+   *
+   * @param {Vector3} start - The start point.
+   * @param {Vector3} end - The end point.
+   * @return {Line3} A reference to this line segment.
+   */
+  set(start, end) {
+    this.start.copy(start);
+    this.end.copy(end);
+    return this;
+  }
+  /**
+   * Copies the values of the given line segment to this instance.
+   *
+   * @param {Line3} line - The line segment to copy.
+   * @return {Line3} A reference to this line segment.
+   */
+  copy(line) {
+    this.start.copy(line.start);
+    this.end.copy(line.end);
+    return this;
+  }
+  /**
+   * Returns the center of the line segment.
+   *
+   * @param {Vector3} target - The target vector that is used to store the method's result.
+   * @return {Vector3} The center point.
+   */
+  getCenter(target) {
+    return target.addVectors(this.start, this.end).multiplyScalar(0.5);
+  }
+  /**
+   * Returns the delta vector of the line segment's start and end point.
+   *
+   * @param {Vector3} target - The target vector that is used to store the method's result.
+   * @return {Vector3} The delta vector.
+   */
+  delta(target) {
+    return target.subVectors(this.end, this.start);
+  }
+  /**
+   * Returns the squared Euclidean distance between the line' start and end point.
+   *
+   * @return {number} The squared Euclidean distance.
+   */
+  distanceSq() {
+    return this.start.distanceToSquared(this.end);
+  }
+  /**
+   * Returns the Euclidean distance between the line' start and end point.
+   *
+   * @return {number} The Euclidean distance.
+   */
+  distance() {
+    return this.start.distanceTo(this.end);
+  }
+  /**
+   * Returns a vector at a certain position along the line segment.
+   *
+   * @param {number} t - A value between `[0,1]` to represent a position along the line segment.
+   * @param {Vector3} target - The target vector that is used to store the method's result.
+   * @return {Vector3} The delta vector.
+   */
+  at(t, target) {
+    return this.delta(target).multiplyScalar(t).add(this.start);
+  }
+  /**
+   * Returns a point parameter based on the closest point as projected on the line segment.
+   *
+   * @param {Vector3} point - The point for which to return a point parameter.
+   * @param {boolean} clampToLine - Whether to clamp the result to the range `[0,1]` or not.
+   * @return {number} The point parameter.
+   */
+  closestPointToPointParameter(point2, clampToLine) {
+    _startP.subVectors(point2, this.start);
+    _startEnd.subVectors(this.end, this.start);
+    const startEnd2 = _startEnd.dot(_startEnd);
+    const startEnd_startP = _startEnd.dot(_startP);
+    let t = startEnd_startP / startEnd2;
+    if (clampToLine) {
+      t = clamp(t, 0, 1);
+    }
+    return t;
+  }
+  /**
+   * Returns the closest point on the line for a given point.
+   *
+   * @param {Vector3} point - The point to compute the closest point on the line for.
+   * @param {boolean} clampToLine - Whether to clamp the result to the range `[0,1]` or not.
+   * @param {Vector3} target - The target vector that is used to store the method's result.
+   * @return {Vector3} The closest point on the line.
+   */
+  closestPointToPoint(point2, clampToLine, target) {
+    const t = this.closestPointToPointParameter(point2, clampToLine);
+    return this.delta(target).multiplyScalar(t).add(this.start);
+  }
+  /**
+   * Returns the closest squared distance between this line segment and the given one.
+   *
+   * @param {Line3} line - The line segment to compute the closest squared distance to.
+   * @param {Vector3} [c1] - The closest point on this line segment.
+   * @param {Vector3} [c2] - The closest point on the given line segment.
+   * @return {number} The squared distance between this line segment and the given one.
+   */
+  distanceSqToLine3(line, c1 = _c1, c2 = _c2) {
+    const EPSILON = 1e-8 * 1e-8;
+    let s, t;
+    const p1 = this.start;
+    const p2 = line.start;
+    const q1 = this.end;
+    const q2 = line.end;
+    _d1.subVectors(q1, p1);
+    _d2.subVectors(q2, p2);
+    _r.subVectors(p1, p2);
+    const a = _d1.dot(_d1);
+    const e = _d2.dot(_d2);
+    const f = _d2.dot(_r);
+    if (a <= EPSILON && e <= EPSILON) {
+      c1.copy(p1);
+      c2.copy(p2);
+      c1.sub(c2);
+      return c1.dot(c1);
+    }
+    if (a <= EPSILON) {
+      s = 0;
+      t = f / e;
+      t = clamp(t, 0, 1);
+    } else {
+      const c = _d1.dot(_r);
+      if (e <= EPSILON) {
+        t = 0;
+        s = clamp(-c / a, 0, 1);
+      } else {
+        const b = _d1.dot(_d2);
+        const denom = a * e - b * b;
+        if (denom !== 0) {
+          s = clamp((b * f - c * e) / denom, 0, 1);
+        } else {
+          s = 0;
+        }
+        t = (b * s + f) / e;
+        if (t < 0) {
+          t = 0;
+          s = clamp(-c / a, 0, 1);
+        } else if (t > 1) {
+          t = 1;
+          s = clamp((b - c) / a, 0, 1);
+        }
+      }
+    }
+    c1.copy(p1).add(_d1.multiplyScalar(s));
+    c2.copy(p2).add(_d2.multiplyScalar(t));
+    c1.sub(c2);
+    return c1.dot(c1);
+  }
+  /**
+   * Applies a 4x4 transformation matrix to this line segment.
+   *
+   * @param {Matrix4} matrix - The transformation matrix.
+   * @return {Line3} A reference to this line segment.
+   */
+  applyMatrix4(matrix) {
+    this.start.applyMatrix4(matrix);
+    this.end.applyMatrix4(matrix);
+    return this;
+  }
+  /**
+   * Returns `true` if this line segment is equal with the given one.
+   *
+   * @param {Line3} line - The line segment to test for equality.
+   * @return {boolean} Whether this line segment is equal with the given one.
+   */
+  equals(line) {
+    return line.start.equals(this.start) && line.end.equals(this.end);
+  }
+  /**
+   * Returns a new line segment with copied values from this instance.
+   *
+   * @return {Line3} A clone of this instance.
+   */
+  clone() {
+    return new this.constructor().copy(this);
+  }
+};
 var Controls = class extends EventDispatcher {
   /**
    * Constructs a new controls instance.
@@ -48711,7 +49094,7 @@ if (typeof window !== "undefined") {
   }
 }
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/three/build/three.module.js
+// node_modules/three/build/three.module.js
 function WebGLAnimation() {
   let context = null;
   let isAnimating = false;
@@ -58817,11 +59200,11 @@ var WebGLRenderer = class {
   }
 };
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/three/examples/jsm/controls/OrbitControls.js
+// node_modules/three/examples/jsm/controls/OrbitControls.js
 var _changeEvent = { type: "change" };
 var _startEvent = { type: "start" };
 var _endEvent = { type: "end" };
-var _ray = new Ray();
+var _ray2 = new Ray();
 var _plane = new Plane();
 var _TILT_LIMIT = Math.cos(70 * MathUtils.DEG2RAD);
 var _v = new Vector3();
@@ -59097,13 +59480,13 @@ var OrbitControls = class extends Controls {
         if (this.screenSpacePanning) {
           this.target.set(0, 0, -1).transformDirection(this.object.matrix).multiplyScalar(newRadius).add(this.object.position);
         } else {
-          _ray.origin.copy(this.object.position);
-          _ray.direction.set(0, 0, -1).transformDirection(this.object.matrix);
-          if (Math.abs(this.object.up.dot(_ray.direction)) < _TILT_LIMIT) {
+          _ray2.origin.copy(this.object.position);
+          _ray2.direction.set(0, 0, -1).transformDirection(this.object.matrix);
+          if (Math.abs(this.object.up.dot(_ray2.direction)) < _TILT_LIMIT) {
             this.object.lookAt(this.target);
           } else {
             _plane.setFromNormalAndCoplanarPoint(this.object.up, this.target);
-            _ray.intersectPlane(_plane, this.target);
+            _ray2.intersectPlane(_plane, this.target);
           }
         }
       }
@@ -59657,26 +60040,25 @@ function interceptControlUp(event) {
   }
 }
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/tdr-scene.mjs
+// tdr-scene.mjs
 var V = Vector3;
 var UV = Vector2;
-var colors = {
-  GaN: "#4b85c3",
-  AlGaN: "#8a78d8",
-  AlN: "#40caba",
-  Oxide: "#badbeb",
-  Metal: "#efad50",
-  Contact: "#fdc36a",
-  Silicon: "#6b7997",
-  Ga2O3: "#54b9d0",
-  "4HSiC": "#8178b4"
-};
-var extraColors = ["#55a8ad", "#cb9874", "#a8a062", "#79a3cf", "#bc7fa6", "#659c83"];
-function materialColor(name) {
-  if (colors[name]) return colors[name];
-  let colorIndex = 0;
-  for (const c of name) colorIndex = (17 * colorIndex + c.charCodeAt(0)) % extraColors.length;
-  return extraColors[colorIndex];
+function materialPalette(regions) {
+  const materials = /* @__PURE__ */ new Set();
+  const palette = /* @__PURE__ */ new Map();
+  for (const region of regions) {
+    if (region.type === 1) palette.set(region.material, "#f8be61");
+    else if (region.type === 2) palette.set(region.material, "#aebdc9");
+    else materials.add(region.material);
+  }
+  const color = new Color();
+  const goldenTurn = (Math.sqrt(5) - 1) / 2;
+  [...materials].sort().forEach((name, index) => {
+    const hue = (0.56 + index * goldenTurn) % 1;
+    color.setHSL(hue, 0.53, [0.59, 0.68, 0.54][index % 3], SRGBColorSpace);
+    palette.set(name, "#" + color.getHexString());
+  });
+  return palette;
 }
 var ramp = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"].map((hex) => new Color(hex));
 var rampCss = "linear-gradient(90deg,#440154,#3b528b,#21918c,#5ec962,#fde725)";
@@ -59694,6 +60076,32 @@ var sectionTolerance = 1e-9;
 var motionLineBudget = 48e3;
 function point(array, id) {
   return new V().fromArray(array, 3 * id);
+}
+function meshDetailBox(xyz, bounds) {
+  const detail = bounds.clone();
+  const count2 = xyz.length / 3;
+  const samples = Math.min(count2, 32768);
+  if (samples < 2 || bounds.isEmpty()) return null;
+  const coordinates = new Float32Array(samples);
+  for (let axis = 0; axis < 3; axis++) {
+    const min = bounds.min.getComponent(axis), max = bounds.max.getComponent(axis);
+    for (let i = 0; i < samples; i++) {
+      const id = Math.round(i * (count2 - 1) / (samples - 1));
+      coordinates[i] = xyz[3 * id + axis];
+    }
+    coordinates.sort();
+    const low = coordinates[Math.floor((samples - 1) * 0.02)];
+    const high = coordinates[Math.ceil((samples - 1) * 0.98)];
+    const width = high - low;
+    if (width * 8 < max - min) {
+      detail.min.setComponent(axis, Math.max(min, low - 0.1 * width));
+      detail.max.setComponent(axis, Math.min(max, high + 0.1 * width));
+    }
+  }
+  const size = detail.getSize(new V());
+  const extent = Math.max(size.x, size.y, size.z);
+  const full = bounds.getSize(new V());
+  return extent > 0 && 4 * extent < Math.max(full.x, full.y, full.z) ? detail : null;
 }
 function exteriorFaces(tetrahedra, vertices, local) {
   if (!tetrahedra.length) return [];
@@ -59816,7 +60224,7 @@ function fieldRange(field2, component, log) {
 function vertexValue(field2, region, vertex2, component) {
   const group = field2?.groups.get(region);
   if (!group) return NaN;
-  if (group.constant) return group.values[0];
+  if (group.constant) return scalar(group.values, 0, field2.components, component);
   const row = group.index ? group.index.get(vertex2) : vertex2;
   return row === void 0 ? NaN : scalar(group.values, row * field2.components, field2.components, component);
 }
@@ -59831,17 +60239,20 @@ function lineCount({ geometry: geometry2 }) {
   return (geometry2.index?.count ?? geometry2.getAttribute("position").count) / 2;
 }
 function previewLineGeometry(line, size, edges) {
-  const previous = line.userData.motionPreview;
-  if (previous?.size === size) return previous.geometry;
-  previous?.geometry.dispose();
   const source = line.geometry;
+  const colors = source.getAttribute("color");
+  const previous = line.userData.motionPreview;
+  if (previous?.size === size && previous.colors === colors) return previous.geometry;
+  previous?.geometry.dispose();
   const positions = source.getAttribute("position");
   const sample = new Float32Array(6 * size);
+  const rgb = colors && new Float32Array(6 * size);
   let offset = 0;
   for (let slot = 0; slot < size; slot++) {
     const edge = Math.floor((slot + 0.5) * edges / size);
     for (let endpoint = 2 * edge; endpoint < 2 * edge + 2; endpoint++) {
       const index = source.index ? source.index.getX(endpoint) : endpoint;
+      if (rgb) rgb.set([colors.getX(index), colors.getY(index), colors.getZ(index)], offset);
       sample[offset++] = positions.getX(index);
       sample[offset++] = positions.getY(index);
       sample[offset++] = positions.getZ(index);
@@ -59849,7 +60260,8 @@ function previewLineGeometry(line, size, edges) {
   }
   const geometry2 = new BufferGeometry();
   geometry2.setAttribute("position", new BufferAttribute(sample, 3));
-  line.userData.motionPreview = { size, geometry: geometry2 };
+  if (rgb) geometry2.setAttribute("color", new BufferAttribute(rgb, 3));
+  line.userData.motionPreview = { size, colors, geometry: geometry2 };
   return geometry2;
 }
 function releaseGroup(group) {
@@ -59988,7 +60400,6 @@ var TdrScene = class {
     this.controls = this.createControls();
     this.plane = new Plane();
     this.raycaster = new Raycaster();
-    this.raycaster.params.Line.threshold = 2e-3;
     this.frame = 0;
     this.parts = [];
     this.meshMode = "surface";
@@ -60017,7 +60428,7 @@ var TdrScene = class {
   }
   createControls() {
     const controls = new OrbitControls(this.camera, this.renderer.domElement);
-    controls.enableRotate = this.source?.dimension !== 2;
+    controls.enableRotate = !this.source || this.source.dimension === 3;
     controls.screenSpacePanning = true;
     controls.minZoom = 0.2;
     controls.maxZoom = 500;
@@ -60049,13 +60460,18 @@ var TdrScene = class {
     this.section = null;
     this.onlyCut = false;
     this.body.visible = true;
+    this.materials = materialPalette(data2.regions);
     this.parts = data2.regions.map((region) => this.buildRegion(region, initialVisibility(region)));
     this.setMeshMode(this.meshMode);
-    this.setView(data2.dimension === 2 ? "xy" : "iso");
+    this.detailBox = meshDetailBox(this.xyz, this.boxForVisible());
+    this.setView(data2.dimension === 3 ? "iso" : "xy", this.detailBox);
+  }
+  materialColor(name) {
+    return this.materials.get(name);
   }
   buildRegion(region, visible2) {
     const group = new Group();
-    const color = new Color(materialColor(region.material));
+    const color = new Color(this.materialColor(region.material));
     const map = new Map(region.vertices.map((id, local) => [id, local]));
     const faces = [...region.faces, ...exteriorFaces(region.tetrahedra, region.vertices, map)];
     const triangles = faces.flatMap((face) => triangulate(face, this.xyz));
@@ -60069,7 +60485,7 @@ var TdrScene = class {
     geom.setAttribute("position", positions);
     geom.setIndex(toLocal(triangles));
     geom.computeVertexNormals();
-    const isOxide = region.material === "Oxide" && this.source.dimension === 3;
+    geom.computeBoundingBox();
     const mat = new MeshStandardMaterial({
       color,
       side: DoubleSide,
@@ -60077,10 +60493,7 @@ var TdrScene = class {
       roughness: 0.8,
       polygonOffset: region.contact,
       polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-      transparent: isOxide,
-      opacity: isOxide ? 0.36 : 1,
-      depthWrite: !isOxide
+      polygonOffsetUnits: -3
     });
     const mesh = new Mesh(geom, mat);
     const lineGeo = new BufferGeometry();
@@ -60093,11 +60506,23 @@ var TdrScene = class {
     const contactsGeo = new BufferGeometry();
     contactsGeo.setAttribute("position", positions);
     contactsGeo.setIndex(toLocal(region.segments));
-    const line = new LineSegments(contactsGeo, new LineBasicMaterial({ color: region.contact ? "#ffd17f" : color }));
+    const line = new LineSegments(contactsGeo, new LineBasicMaterial({ color }));
     line.renderOrder = region.contact ? 5 : 0;
     const part = { region, group, mesh, wire, line, color, triangles, shown: visible2 };
     mesh.userData.part = line.userData.part = wire.userData.part = part;
     group.add(mesh, wire, line);
+    if (region.points.length) {
+      const pointGeo = new BufferGeometry();
+      pointGeo.setAttribute("position", positions);
+      pointGeo.setIndex(region.points.map((id) => map.get(id)));
+      part.points = new Points(pointGeo, new PointsMaterial({
+        color,
+        size: 5,
+        sizeAttenuation: false
+      }));
+      part.points.userData.part = part;
+      group.add(part.points);
+    }
     group.visible = visible2;
     this.body.add(group);
     return part;
@@ -60115,19 +60540,12 @@ var TdrScene = class {
     this.renderer.setSize(width, height, false);
     this.draw();
   }
-  boxForVisible(sectionAxis = null, sectionValue = null) {
+  boxForVisible() {
     const box = new Box3();
-    for (const part of this.parts.filter((p) => p.shown)) {
-      for (const id of part.region.vertices) {
-        const p = point(this.xyz, id);
-        if (sectionAxis !== null) p.setComponent(sectionAxis, sectionValue);
-        box.expandByPoint(p);
-      }
-    }
-    if (box.isEmpty()) box.set(new V(-0.5, -0.2, -0.2), new V(0.5, 0.2, 0.2));
+    for (const part of this.parts) if (part.shown) box.union(part.mesh.geometry.boundingBox);
     return box;
   }
-  setView(name) {
+  setView(name, box = this.frameBox) {
     const [direction, up] = views[name];
     this.view = name;
     clearTimeout(this.motionEnd);
@@ -60135,10 +60553,27 @@ var TdrScene = class {
     this.camera.up.fromArray(up);
     this.controls.dispose();
     this.controls = this.createControls();
-    this.fit(new V().fromArray(direction));
+    this.frameBounds(box, new V().fromArray(direction));
   }
-  fit(direction = this.camera.position.clone().sub(this.controls.target).normalize()) {
-    const box = this.onlyCut && this.section ? this.boxForVisible(this.section.axis, this.section.normalized) : this.boxForVisible();
+  fit() {
+    this.frameBounds(null);
+  }
+  focusMeshDetail() {
+    if (this.detailBox) this.frameBounds(this.detailBox);
+  }
+  focusRegion(id) {
+    const part = this.parts.find((item) => item.region.id === id);
+    if (part?.shown) this.frameBounds(part.mesh.geometry.boundingBox);
+  }
+  frameBounds(bounds, direction = this.camera.position.clone().sub(this.controls.target).normalize()) {
+    const box = bounds?.clone() ?? this.boxForVisible();
+    if (box.isEmpty()) return;
+    this.frameBox = bounds ?? null;
+    if (this.onlyCut && this.section) {
+      const { axis, normalized } = this.section;
+      box.min.setComponent(axis, normalized);
+      box.max.setComponent(axis, normalized);
+    }
     const target = box.getCenter(new V());
     this.controls.target.copy(target);
     this.camera.position.copy(target).addScaledVector(direction.normalize(), 2.4);
@@ -60150,7 +60585,7 @@ var TdrScene = class {
       for (const z of [box.min.z, box.max.z]) projected.expandByPoint(new V(x, y, z).applyMatrix4(this.camera.matrixWorldInverse));
     const size = projected.getSize(new V());
     const aspect2 = this.host.clientWidth / Math.max(1, this.host.clientHeight);
-    this.halfHeight = Math.max(4e-3, size.y / 2, size.x / (2 * aspect2)) * 1.17;
+    this.halfHeight = (Math.max(size.y / 2, size.x / (2 * aspect2)) || this.halfHeight || 0.5) * 1.17;
     this.resize();
     this.controls.update();
   }
@@ -60176,14 +60611,11 @@ var TdrScene = class {
       const full = line.geometry;
       return { line, full, preview: size < edges ? previewLineGeometry(line, size, edges) : full };
     });
-    const overlays = this.meshMode === "overlay" ? parts.filter(({ mesh }) => mesh.visible) : [];
     for (const { line, preview } of previews) line.geometry = preview;
-    for (const { mesh } of overlays) mesh.visible = false;
     try {
       render();
     } finally {
       for (const { line, full } of previews) line.geometry = full;
-      for (const { mesh } of overlays) mesh.visible = true;
     }
     return true;
   }
@@ -60288,22 +60720,23 @@ var TdrScene = class {
     this.scale = scale;
     this.component = component;
     const rgb = new Color();
-    for (const { region, mesh, color } of this.parts) {
-      const showField = !!field2 && !region.contact;
-      const material = mesh.material;
+    for (const { region, mesh, line, points, color } of this.parts) {
+      const showField = !!field2 && (!region.contact || field2.groups.has(region.id));
+      let attribute2;
       if (showField) {
         const values = new Float32Array(3 * region.vertices.length);
         region.vertices.forEach((id, i) => {
           fieldColor(vertexValue(field2, region.id, id, component), scale, rgb).toArray(values, i * 3);
         });
-        mesh.geometry.setAttribute("color", new BufferAttribute(values, 3));
+        attribute2 = new BufferAttribute(values, 3);
       }
-      material.color.copy(showField ? white : color);
-      material.vertexColors = showField;
-      material.transparent = !showField && region.material === "Oxide" && this.source.dimension === 3;
-      material.opacity = material.transparent ? 0.36 : 1;
-      material.depthWrite = !material.transparent;
-      material.needsUpdate = true;
+      for (const object of [mesh, line, points].filter(Boolean)) {
+        if (attribute2) object.geometry.setAttribute("color", attribute2);
+        else object.geometry.deleteAttribute("color");
+        object.material.color.copy(showField ? white : color);
+        object.material.vertexColors = showField;
+        object.material.needsUpdate = true;
+      }
     }
     this.refreshCut();
     this.draw();
@@ -60320,8 +60753,8 @@ var TdrScene = class {
       this.plane.normal.set(0, 0, 0).setComponent(section.axis, sign2);
       this.plane.constant = -sign2 * this.section.normalized;
     }
-    for (const { mesh, wire, line, volumeWire } of this.parts) {
-      for (const object of [mesh, wire, line, volumeWire].filter(Boolean)) {
+    for (const { mesh, wire, line, points, volumeWire } of this.parts) {
+      for (const object of [mesh, wire, line, points, volumeWire].filter(Boolean)) {
         const planes = object.material.clippingPlanes;
         object.material.clippingPlanes = section ? [this.plane] : null;
         if (!!planes !== !!section) object.material.needsUpdate = true;
@@ -60414,17 +60847,21 @@ var TdrScene = class {
   }
   pick(ev) {
     const rect = this.renderer.domElement.getBoundingClientRect();
+    this.raycaster.params.Line.threshold = 3 * (this.camera.top - this.camera.bottom) / (this.camera.zoom * rect.height);
+    this.raycaster.params.Points.threshold = this.raycaster.params.Line.threshold;
     this.raycaster.setFromCamera(new UV(
       2 * (ev.clientX - rect.left) / rect.width - 1,
       1 - 2 * (ev.clientY - rect.top) / rect.height
     ), this.camera);
     const meshes = this.body.visible ? this.parts.filter((p) => p.shown).flatMap(
-      (p) => this.meshMode === "wire" ? [p.volumeWire ?? p.wire, p.line] : [p.mesh, p.line]
+      (p) => [this.meshMode === "wire" ? p.volumeWire ?? p.wire : p.mesh, p.line, p.points].filter(Boolean)
     ) : [];
     meshes.push(...this.cuts.children.filter((item) => item.userData.part));
-    const hit = this.raycaster.intersectObjects(meshes, false).find((entry) => !this.section || entry.object.userData.section || this.plane.distanceToPoint(entry.point) > -1e-8);
+    const hits = this.raycaster.intersectObjects(meshes, false).filter((entry) => !this.section || entry.object.userData.section || this.plane.distanceToPoint(entry.point) > -1e-8);
+    const hit = hits.find((entry) => entry.distance - hits[0].distance < 1e-10 && entry.object.userData.part.region.contact) ?? hits[0];
     if (!hit) return;
     const part = hit.object.userData.part;
+    if (hit.object.isPoints) hit.point.fromBufferAttribute(hit.object.geometry.getAttribute("position"), hit.index);
     const position = hit.point.clone().multiplyScalar(this.span).add(this.center).toArray();
     if (this.measure) {
       if (this.pins.length === 2) this.clearPins();
@@ -60466,6 +60903,20 @@ var TdrScene = class {
           if (weights) value = weights.dot(new V().fromArray(layer.valuesAtCut, first));
         }
       }
+      if (this.field && hit.object.isPoints) {
+        value = vertexValue(this.field, part.region.id, part.region.vertices[hit.index], this.component);
+      } else if (this.field && hit.object.isLineSegments && !hit.object.userData.section) {
+        const indices = hit.object.geometry.index;
+        const a = part.region.vertices[indices.getX(hit.index)];
+        const b = part.region.vertices[indices.getX(hit.index + 1)];
+        const edge = new Line3(point(this.xyz, a), point(this.xyz, b));
+        const t = edge.closestPointToPointParameter(hit.point, true);
+        value = MathUtils.lerp(
+          vertexValue(this.field, part.region.id, a, this.component),
+          vertexValue(this.field, part.region.id, b, this.component),
+          t
+        );
+      }
       this.onPick({ region: part.region, position, value });
     }
     this.draw();
@@ -60476,7 +60927,7 @@ var TdrScene = class {
   }
 };
 
-// ../../../../../../private/tmp/ptg-tdr-viewer.xTp1VyQJ/tdr-app.mjs
+// tdr-app.mjs
 var el = (id) => document.getElementById(id);
 var all = (query) => [...document.querySelectorAll(query)];
 var count = new Intl.NumberFormat("zh-CN");
@@ -60484,6 +60935,7 @@ var units = (unit) => unit === "um" ? "\xB5m" : unit;
 var fmt = (value, digits = 5) => Number.isFinite(value) ? String(Number(value.toPrecision(digits))) : "\u2014";
 var pressed = (button, state) => button.setAttribute("aria-pressed", String(state));
 var isPressed = (button) => button.getAttribute("aria-pressed") === "true";
+var materialLabel = (material) => ({ Contact: "\u7535\u6781", Interface: "\u754C\u9762" })[material] ?? material;
 var expanded = /* @__PURE__ */ new Set();
 var scene;
 var opened;
@@ -60523,20 +60975,33 @@ var resetHint = () => {
   el("pick-title").textContent = "\u62FE\u53D6\u4E0E\u6D4B\u91CF";
   el("pick-details").textContent = "\u70B9\u51FB\u56FE\u4E2D\u7684\u6750\u6599\u6216\u7535\u6781\u67E5\u770B\u540D\u79F0\u548C\u539F\u751F\u5750\u6807\u3002";
   el("pick-coords").textContent = "";
+  el("contact-values").replaceChildren();
 };
+function renderContactValues() {
+  const box = el("contact-values");
+  box.replaceChildren();
+  const state = el("field-state").value;
+  for (const item of geometry.contactValues ?? []) {
+    if (item.region !== selected || item.state !== state) continue;
+    box.append(node("dt", "", item.name), node("dd", "", fmt(item.value, 7) + (item.unit ? " " + item.unit : "")));
+  }
+}
 function selectRegion(region, point2 = null, value = NaN) {
   selected = region.id;
+  el("focus-region").disabled = false;
   expanded.add(region.material);
   scene.setHighlight(selected);
   el("pick-title").textContent = region.name;
-  el("pick-details").textContent = (region.contact ? "\u7535\u6781" : region.material + " \xB7 \u6750\u6599\u5206\u533A") + " \xB7 " + count.format(region.vertices.length) + " \u4E2A\u9876\u70B9";
+  el("pick-details").textContent = (region.type === 0 ? region.material + " \xB7 \u6750\u6599\u5206\u533A" : materialLabel(region.material)) + " \xB7 " + count.format(region.vertices.length) + " \u4E2A\u9876\u70B9";
   const message = point2 ? point2.map((x, i) => "XYZ"[i] + " " + fmt(x, 7)).slice(0, geometry.dimension).join(" \xB7 ") + " " + units(geometry.unit) : "";
   const result = Number.isFinite(value) && field ? field.name + " " + fmt(value, 7) + " " + field.unit : "";
   el("pick-coords").textContent = [message, result].filter(Boolean).join("  |  ");
+  renderContactValues();
   if (!el("materials").hidden) renderRegions();
 }
 function pickResult(result) {
   if ("measurement" in result) {
+    el("contact-values").replaceChildren();
     el("pick-title").textContent = "\u4E24\u70B9\u76F4\u7EBF\u8DDD\u79BB";
     el("pick-details").textContent = result.measurement === null ? "\u5DF2\u9009\u62E9\u7B2C\u4E00\u70B9\uFF0C\u518D\u70B9\u51FB\u4E00\u4E2A\u4F4D\u7F6E\u3002" : fmt(result.measurement, 7) + " " + units(geometry.unit);
     el("pick-coords").textContent = result.position.slice(0, geometry.dimension).map((x, i) => "XYZ"[i] + " " + fmt(x)).join(" \xB7 ");
@@ -60566,7 +61031,7 @@ function renderRegions() {
     const row = node("div", "material-row");
     const toggle = node("input", "check");
     toggle.type = "checkbox";
-    toggle.setAttribute("aria-label", "\u663E\u793A " + (material === "Contact" ? "\u7535\u6781" : material));
+    toggle.setAttribute("aria-label", "\u663E\u793A " + materialLabel(material));
     const shown = regions.filter(({ id }) => visible.has(id)).length;
     toggle.checked = shown === regions.length;
     toggle.indeterminate = shown > 0 && !toggle.checked;
@@ -60575,16 +61040,16 @@ function renderRegions() {
       updateVisibility();
     });
     const swatch = node("span", "swatch");
-    swatch.style.backgroundColor = materialColor(material);
+    swatch.style.backgroundColor = scene.materialColor(material);
     const name = node("button", "material-name");
     name.setAttribute("aria-expanded", String(Boolean(isOpen)));
-    name.append(node("span", "triangle", isOpen ? "\u25BE" : "\u25B8"), document.createTextNode(material === "Contact" ? "\u7535\u6781" : material));
+    name.append(node("span", "triangle", isOpen ? "\u25BE" : "\u25B8"), document.createTextNode(materialLabel(material)));
     name.addEventListener("click", () => {
       if (expanded.has(material)) expanded.delete(material);
       else expanded.add(material);
       renderRegions();
       el("materials-list").querySelectorAll(".material-name").forEach((button) => {
-        if (button.textContent.slice(1) === (material === "Contact" ? "\u7535\u6781" : material)) button.focus({ preventScroll: true });
+        if (button.textContent.slice(1) === materialLabel(material)) button.focus({ preventScroll: true });
       });
     });
     row.append(toggle, swatch, name, node("span", "count", String(regions.length)));
@@ -60634,6 +61099,7 @@ function setMeasure(active) {
     el("pick-title").textContent = "\u4E24\u70B9\u76F4\u7EBF\u8DDD\u79BB";
     el("pick-details").textContent = "\u70B9\u51FB\u4E24\u4E2A\u4F4D\u7F6E\uFF0C\u8BFB\u53D6\u539F\u59CB\u5750\u6807\u4E2D\u7684\u8DDD\u79BB\u3002";
     el("pick-coords").textContent = "";
+    el("contact-values").replaceChildren();
   } else resetHint();
 }
 function prepareSection(resetPosition = true) {
@@ -60643,7 +61109,10 @@ function prepareSection(resetPosition = true) {
   input.min = low;
   input.max = high;
   input.step = "any";
-  if (resetPosition) input.value = (low + high) / 2;
+  if (resetPosition) {
+    const center = scene.center.getComponent(clipAxis) + scene.controls.target.getComponent(clipAxis) * scene.span;
+    input.value = Math.min(high, Math.max(low, center));
+  }
   all("[data-clip]").forEach((button) => pressed(button, Number(button.dataset.clip) === clipAxis));
   renderSection();
 }
@@ -60669,6 +61138,7 @@ function updateFieldList() {
     ...items.map(([index, item]) => option(index, item.name + (item.unit ? " \xB7 " + item.unit : "")))
   );
   chooseField();
+  renderContactValues();
 }
 function initFields() {
   field = null;
@@ -60676,20 +61146,23 @@ function initFields() {
   el("legend").hidden = true;
   el("field-empty").hidden = geometry.fields.length > 0;
   el("field-empty").textContent = "\u6587\u4EF6\u4E2D\u65E0\u53EF\u663E\u793A\u7684\u9876\u70B9\u573A\u91CF\u3002";
-  el("field-available").hidden = !geometry.fields.length;
+  const states = new Set(geometry.fields.map((item) => item.state));
+  for (const item of geometry.contactValues ?? []) states.add(item.state);
+  el("field-available").hidden = !states.size;
   el("field-message").textContent = geometry.skipped ? count.format(geometry.skipped) + " \u7EC4\u975E\u9876\u70B9\u6216\u672A\u8BC6\u522B\u6570\u636E\u3002\u9009\u62E9\u5668\u5217\u51FA\u5DF2\u8BC6\u522B\u7684\u573A\u91CF\u3002" : "";
-  el("field-state").replaceChildren(...[...new Set(geometry.fields.map((item) => item.state))].map((name) => option(name, name)));
+  el("field-state").replaceChildren(...[...states].map((name) => option(name, name)));
   el("field-scale").value = "linear";
   updateFieldList();
 }
 function chooseField() {
   const select = el("field-choice");
   field = select.value === "" ? null : geometry.fields[Number(select.value)];
+  el("field-regions").hidden = !field;
   const component = el("field-component");
   component.hidden = el("field-component-label").hidden = !(field?.components > 1);
   component.replaceChildren(
     option(-1, "\u5411\u91CF\u6A21\u957F"),
-    ...Array.from({ length: field?.components ?? 0 }, (_, i) => option(i, "XYZ"[i] + " \u5206\u91CF"))
+    ...Array.from({ length: field?.components ?? 0 }, (_, i) => option(i, "\u5206\u91CF " + (i + 1)))
   );
   setFieldRange(true);
 }
@@ -60740,14 +61213,20 @@ function setFieldRange(automatic) {
 function renderGeometry(index) {
   geometry = data.objects[index];
   selected = null;
+  el("focus-region").disabled = true;
   expanded.clear();
   el("region-search").value = "";
   const tetrahedra = geometry.regions.reduce((total, region) => total + region.tetrahedra.length, 0);
-  visible = new Set(geometry.regions.map((region) => region.id));
-  if (!meshDisplayChosen) scene.meshMode = tetrahedra ? "overlay" : "surface";
-  scene.setGeometry(geometry, () => true);
+  const hasMaterial = geometry.regions.some((region) => region.type === 0 && region.elementCount > 0);
+  visible = new Set(geometry.regions.filter((region) => !hasMaterial || region.type !== 2).map((region) => region.id));
+  if (!meshDisplayChosen) scene.meshMode = "surface";
+  scene.setGeometry(geometry, (region) => visible.has(region.id));
+  el("focus-detail").hidden = !scene.detailBox;
+  el("framing").textContent = scene.detailBox ? "\u7F51\u683C\u5BC6\u96C6\u533A" : "\u5168\u8C8C";
   setMeasure(false);
-  clipAxis = 1;
+  const spans = scene.nativeBounds.max.clone().sub(scene.nativeBounds.min).toArray();
+  clipAxis = spans.indexOf(Math.min(...spans.filter((span) => span > 0)));
+  if (clipAxis < 0) clipAxis = 0;
   el("section-pop").hidden = true;
   el("clip-reverse").checked = false;
   el("clip-only").checked = false;
@@ -60764,10 +61243,8 @@ function renderGeometry(index) {
   let faceText = count.format(elementCount) + " \u4E2A\u5355\u5143";
   if (tetrahedra) faceText = count.format(tetrahedra) + " \u4E2A\u56DB\u9762\u4F53";
   else if (geometry.nativeFaceCount) faceText = count.format(geometry.nativeFaceCount) + " \u4E2A\u539F\u751F\u8FB9\u754C\u9762";
-  const kind = geometry.geometryType === 0 ? "\u8FB9\u754C\u7F51\u683C" : geometry.dimension === 3 ? "\u4F53\u7F51\u683C" : "\u4E8C\u7EF4\u7F51\u683C";
+  const kind = geometry.geometryType === 0 ? "\u8FB9\u754C\u7F51\u683C" : tetrahedra ? "\u4F53\u7F51\u683C" : "\u7F51\u683C";
   el("scene-summary").textContent = geometry.dimension + "D " + kind + " \xB7 " + count.format(geometry.vertexCount) + " \u4E2A\u9876\u70B9 \xB7 " + faceText;
-  const max = scene.nativeBounds.max, min = scene.nativeBounds.min;
-  const spans = max.clone().sub(min).toArray();
   el("bounds").textContent = spans.slice(0, geometry.dimension).map((n) => fmt(n, 4)).join(" \xD7 ") + " " + units(geometry.unit);
   updateVisibility();
   initFields();
@@ -60871,7 +61348,22 @@ try {
     if (geometry) useView(button.dataset.view);
   }));
   el("fit").addEventListener("click", () => {
-    if (geometry) scene.fit();
+    if (!geometry) return;
+    scene.fit();
+    el("framing").textContent = "\u53EF\u89C1\u5168\u8C8C";
+  });
+  el("focus-detail").addEventListener("click", () => {
+    scene.focusMeshDetail();
+    el("framing").textContent = "\u7F51\u683C\u5BC6\u96C6\u533A";
+  });
+  el("focus-region").addEventListener("click", () => {
+    if (selected === null) return;
+    if (!visible.has(selected)) {
+      visible.add(selected);
+      updateVisibility();
+    }
+    scene.focusRegion(selected);
+    el("framing").textContent = geometry.regions.find((region) => region.id === selected).name;
   });
   all("[data-mesh-mode]").forEach((button) => button.addEventListener("click", () => {
     meshDisplayChosen = true;
@@ -60905,6 +61397,7 @@ try {
     visible = new Set(geometry.regions.map((region) => region.id));
     updateVisibility();
     scene.fit();
+    el("framing").textContent = "\u5168\u8C8C";
   });
   el("hide-all").addEventListener("click", () => {
     if (!geometry) return;
@@ -60913,6 +61406,13 @@ try {
   });
   el("field-state").addEventListener("change", updateFieldList);
   el("field-choice").addEventListener("change", chooseField);
+  el("field-regions").addEventListener("click", () => {
+    if (!field) return;
+    visible = new Set(field.groups.keys());
+    updateVisibility();
+    scene.fit();
+    el("framing").textContent = "\u573A\u91CF\u6240\u5728\u533A";
+  });
   for (const id of ["field-component", "field-scale"]) el(id).addEventListener("change", () => setFieldRange(true));
   el("apply-range").addEventListener("click", () => setFieldRange(false));
   el("auto-range").addEventListener("click", () => setFieldRange(true));
@@ -60937,11 +61437,16 @@ try {
   el("stage-error").textContent = "\u5F53\u524D\u6D4F\u89C8\u5668\u65E0\u6CD5\u542F\u52A8 WebGL\u3002\u8BF7\u7528\u542F\u7528\u4E86\u56FE\u5F62\u52A0\u901F\u7684 Edge\u3001Chrome \u6216 Safari \u6253\u5F00\u6B64\u6587\u4EF6\u3002";
   status(error.message || String(error), true);
 }
-/**
- * @license
- * Copyright 2010-2025 Three.js Authors
- * SPDX-License-Identifier: MIT
- */
+/*! Bundled license information:
+
+three/build/three.core.js:
+three/build/three.module.js:
+  (**
+   * @license
+   * Copyright 2010-2025 Three.js Authors
+   * SPDX-License-Identifier: MIT
+   *)
+*/
 </script>
 </body>
 </html>
