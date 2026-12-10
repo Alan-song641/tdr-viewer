@@ -35,10 +35,13 @@ code { font: .91em ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anyw
 h1 { margin: 0; font-size: 21px; letter-spacing: -.025em; line-height: 1.15; }
 .brand p { color: var(--muted); margin: 5px 0 0; font-size: 12px; }
 .open {
+  position: relative; overflow: hidden; cursor: pointer;
   border: 1px solid #175b63; border-radius: 9px; color: #fff; background: #175b63;
   padding: 9px 16px; font-weight: 690; white-space: nowrap; font-size: 13px;
 }
 .open:hover { background: #10434d; }
+.open:focus-within { outline: 2px solid #17868b; outline-offset: 3px; }
+.open input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
 .segmented { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .segmented {
@@ -86,9 +89,18 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
   display: grid; place-items: center; color: #e6f7ff; background: #123f56e8; border: 2px dashed #8cdade; font-weight: 700;
 }
 .stage-empty {
-  position: absolute; inset: 20px; display: grid; place-items: center; pointer-events: none;
+  position: absolute; inset: 20px; display: grid; place-content: center; gap: 9px; background: transparent;
   border: 1px dashed #456577; border-radius: 12px; color: #def2f8; font-size: 18px; font-weight: 660;
 }
+.stage-empty small { color: #a5bacb; font-size: 12px; font-weight: 450; }
+.stage-empty:hover { border-color: #85c5ca; }
+.native-size { padding: 12px 14px; background: #eef5f6; border-bottom: 1px solid var(--stroke); }
+.native-size h3 { font-size: 12px; margin: 0 0 8px; color: #274454; }
+.native-size dl { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; }
+.native-size dl div { display: flex; align-items: baseline; gap: 5px; }
+.native-size dt { font-size: 11px; font-weight: 750; color: #496d7c; }
+.native-size dd { font-size: 12px; margin: 0; color: #183c4b; font-variant-numeric: tabular-nums; }
+.native-size p { font-size: 11px; color: #536f79; margin: 7px 0 0; }
 .scene-label {
   position: absolute; left: 17px; top: 15px; max-width: calc(100% - 34px);
   overflow-wrap: anywhere; pointer-events: none; color: #e6f5ff;
@@ -187,6 +199,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
 }
 .inspector h2 { color: #28546b; }
 .inspector-main { font-size: 12px; margin: 0; color: #233b4d; line-height: 1.6; }
+.region-extents { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .inspector-coords { display: block; max-width: 100%; margin: 5px 0 0; color: #52677b; font-size: 11px; }
 .notice { color: #6c5041; font-size: 11px; margin-top: 9px; line-height: 1.5; }
 .field-label { display: block; margin: 10px 0 4px; font-size: 12px; font-weight: 630; color: #314b60; }
@@ -219,21 +232,24 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
     <div class="mark" aria-hidden="true"><i></i><i></i><i></i></div>
     <div><h1>TDR 结构查看器</h1><p>在浏览器查看 Sentaurus 的几何、网格和场量</p></div>
   </div>
-  <button id="open-file" class="open">打开 TDR 文件</button>
-  <input id="file-input" type="file" accept=".tdr,application/octet-stream" hidden>
+  <label id="open-file" class="open">打开 TDR 文件<input id="file-input" type="file" aria-label="打开 TDR 文件"></label>
 </header>
 <main>
   <div class="workspace">
     <section class="scene-card" aria-label="TDR 交互图">
       <div id="tools" class="tools" hidden>
         <div class="group">
+          <div class="segmented" aria-label="显示比例">
+            <button id="overview" aria-pressed="true" title="用示意比例同时看清完整器件和薄层">结构概览</button>
+            <button id="native-scale" aria-pressed="false" title="按原始坐标等比例显示">真实比例</button>
+          </div>
           <div id="views" class="segmented" aria-label="视角">
             <button data-view="iso" aria-pressed="true">三维</button>
             <button data-view="xy" aria-pressed="false">XY</button>
             <button data-view="xz" aria-pressed="false">XZ</button>
             <button data-view="yz" aria-pressed="false">YZ</button>
           </div>
-          <button id="fit" class="tool" title="按原始比例查看所有可见区域">全貌</button>
+          <button id="fit" class="tool" title="将所有可见区域放回画面">适配全貌</button>
           <button id="focus-detail" class="tool" title="聚焦本文件原生节点集中的区域" hidden>网格密集区</button>
         </div>
         <div class="group">
@@ -249,7 +265,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
         </div>
       </div>
       <div id="stage" class="stage">
-        <div id="stage-empty" class="stage-empty">拖入 TDR 文件</div>
+        <button id="stage-empty" class="stage-empty">拖入 TDR 文件<small>或点击选择本地文件</small></button>
         <div id="scene-label" class="scene-label" hidden><strong id="scene-title"></strong><span id="scene-summary"></span><span id="framing"></span></div>
         <div id="scale-hud" class="scale-hud" hidden></div>
         <canvas class="axis-hud" id="axis-hud" width="54" height="54" aria-hidden="true" hidden></canvas>
@@ -282,13 +298,18 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
       </footer>
     </section>
     <aside id="side" class="side" aria-label="文件数据与显示控制" hidden>
+      <section class="native-size" aria-label="原始尺寸">
+        <h3>原始尺寸</h3>
+        <dl id="dimension-values"></dl>
+        <p id="overview-note">概览按示意比例显示，尺寸取自原始网格。</p>
+      </section>
       <div class="side-tabs" role="tablist" aria-label="检查数据">
         <button id="tab-material" role="tab" aria-selected="true" aria-controls="materials">材料与区域</button>
         <button id="tab-field" role="tab" aria-selected="false" aria-controls="fields">物理场</button>
       </div>
       <section id="materials" class="side-body" role="tabpanel" aria-labelledby="tab-material">
         <div class="view-info">
-          <div class="mini-row"><strong id="visible-count"></strong><span id="bounds" class="metrics"></span></div>
+          <div class="mini-row"><strong id="visible-count"></strong></div>
           <label id="geo-select-wrap" class="field-label" hidden>几何对象<select id="geo-select"></select></label>
         </div>
         <input id="region-search" type="search" class="search" placeholder="搜索材料、分区或电极" aria-label="搜索材料或分区">
@@ -336,7 +357,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
   <details class="credits">
     <summary>格式支持与开源组件</summary>
     <p>可读取 Ogawa 和 HDF5 TDR 中的点、线、面、四面体和引用面表的边界。四面体剖面显示插值后的节点场。点选电极可查看文件中保存的端口量。</p>
-    <p>各轴使用同一比例。局部网格明显集中的结构会自动放大该区域，点「全貌」可查看完整范围。界面可在「材料与区域」中单独勾选。旋转大型线框时会临时简化网格线，停下后恢复。</p>
+    <p>「结构概览」压缩跨度大的区域并展开薄层。「真实比例」按原始几何显示，可用于测距。界面可在「材料与区域」中单独勾选。</p>
     <p><a href="https://github.com/alembic/alembic/wiki/Ogawa-Specification" target="_blank" rel="noreferrer">Ogawa 容器</a> · <a href="https://github.com/101arrowz/fzstd" target="_blank" rel="noreferrer">fzstd 0.1.1</a> · <a href="https://github.com/usnistgov/h5wasm" target="_blank" rel="noreferrer">h5wasm 0.10.2</a> · <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js r180</a></p>
     <pre id="license-text">Three.js r180
 
@@ -533,6 +554,61 @@ and/or accompanying materials:
 </pre>
   </details>
 </main>
+<script>// Install the file controls while the browser is still downloading the renderer.
+window.tdrImport = (() => {
+  const stage = document.getElementById("stage");
+  const input = document.getElementById("file-input");
+  const status = document.getElementById("status");
+  let pending, receive;
+  function accept(file) {
+    if (!file) return;
+    document.getElementById("stage-error").hidden = true;
+    if (receive) receive(file);
+    else {
+      pending = file;
+      status.textContent = "已选中 " + file.name + "，正在载入查看器…";
+    }
+  }
+  input.addEventListener("change", () => {
+    accept(input.files[0]);
+    input.value = "";
+  });
+  document.getElementById("stage-empty").addEventListener("click", () => input.click());
+  function isFileDrag(transfer) {
+    return Array.from(transfer.types || []).includes("Files") ||
+      Array.from(transfer.items || []).some((item) => item.kind === "file");
+  }
+  for (const name of ["dragenter", "dragover"]) {
+    window.addEventListener(name, (ev) => {
+      if (!ev.dataTransfer || !isFileDrag(ev.dataTransfer)) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "copy";
+      stage.classList.add("drop-active");
+    }, true);
+  }
+  window.addEventListener("dragleave", (ev) => {
+    if (!ev.relatedTarget) stage.classList.remove("drop-active");
+  });
+  window.addEventListener("drop", (ev) => {
+    stage.classList.remove("drop-active");
+    const transfer = ev.dataTransfer;
+    if (!transfer) return;
+    const file = transfer.files?.[0] || Array.from(transfer.items || [])
+      .find((item) => item.kind === "file")?.getAsFile();
+    if (!file && !isFileDrag(transfer) && !stage.contains(ev.target)) return;
+    ev.preventDefault();
+    if (file) accept(file);
+    else status.textContent = "请从文件夹拖入本地 .tdr 文件，或点击「打开 TDR 文件」。";
+  }, true);
+  return {
+    connect(callback) {
+      receive = callback;
+      if (pending) receive(pending);
+      pending = null;
+    },
+  };
+})();
+</script>
 <script type="module">var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -32115,7 +32191,12 @@ var OgawaArchive = class {
     if (kind === "index-map") {
       if (bytes.length % 8) throw Error("TDR \u533A\u57DF\u9876\u70B9\u6620\u5C04\u957F\u5EA6\u4E0D\u5B8C\u6574\u3002");
       const view2 = viewOf(bytes);
-      return Array.from({ length: bytes.length / 8 }, (_, i) => Number(view2.getBigUint64(8 * i, true)));
+      const ids = new Uint32Array(bytes.length / 8);
+      for (let i = 0; i < ids.length; i++) {
+        if (view2.getUint32(8 * i + 4, true)) throw Error("\u533A\u57DF\u9876\u70B9\u7F16\u53F7\u8D85\u51FA 32 \u4F4D\u7F51\u683C\u7D22\u5F15\u3002");
+        ids[i] = view2.getUint32(8 * i, true);
+      }
+      return ids;
     }
     const view = viewOf(bytes);
     if (kind === "real") return property.pod === 10 ? view.getFloat32(0, true) : view.getFloat64(0, true);
@@ -32163,8 +32244,61 @@ var TetrahedralConnectivity = class {
     }
   }
 };
+var FaceConnectivity = class {
+  constructor() {
+    this.blocks = [];
+    this.length = 0;
+  }
+  push(face) {
+    this.blocks.push({ face });
+    this.length++;
+  }
+  appendTriangles(indices) {
+    this.blocks.push({ triangles: indices });
+    this.length += indices.length / 3;
+  }
+  *[Symbol.iterator]() {
+    for (const block of this.blocks) {
+      if (block.face) yield block.face;
+      else {
+        const indices = block.triangles;
+        for (let i = 0; i < indices.length; i += 3) yield indices.subarray(i, i + 3);
+      }
+    }
+  }
+  reduce(fn, initial) {
+    let result = initial;
+    for (const face of this) result = fn(result, face);
+    return result;
+  }
+};
+function homogeneousVertices(indices, count2, type, vertexMap, vertexCount) {
+  const width = type === 5 ? 4 : 3;
+  if (indices.length !== count2 * (width + 1)) return null;
+  for (let i = 0; i < indices.length; i += width + 1) if (indices[i] !== type) return null;
+  const result = new Uint32Array(count2 * width);
+  let output = 0;
+  for (let i = 0; i < indices.length; i += width + 1) {
+    for (let j = 1; j <= width; j++) {
+      const raw = indices[i + j];
+      const id = vertexMap ? vertexMap[raw] : raw;
+      if (id === void 0 || id < 0 || id >= vertexCount) throw Error("TDR \u9876\u70B9\u7D22\u5F15\u8D8A\u754C\u3002");
+      result[output++] = id;
+    }
+  }
+  return result;
+}
 function appendElements(region, part, geometryFaces, vertexCount, ogawa, vertexMap) {
   const { indices, count: count2 } = part;
+  if (count2 && (indices[0] === 5 || indices[0] === 2)) {
+    const packed2 = homogeneousVertices(indices, count2, indices[0], vertexMap, vertexCount);
+    if (packed2) {
+      if (indices[0] === 5) region.tetrahedra.append(packed2);
+      else region.faces.appendTriangles(packed2);
+      region.elementCount += count2;
+      return;
+    }
+  }
   const fixedSizes = /* @__PURE__ */ new Map([[0, 1], [1, 2], [2, 3], [3, 4], [5, 4]]);
   const referencedStride = ogawa ? 3 : 1;
   let offset = 0;
@@ -32219,7 +32353,7 @@ function initializeRegion(id, name, material, type) {
     material: contact ? "Contact" : type === 2 ? "Interface" : material,
     contact,
     type,
-    faces: [],
+    faces: new FaceConnectivity(),
     tetrahedra: new TetrahedralConnectivity(),
     segments: [],
     points: [],
@@ -32257,6 +32391,24 @@ function constantTuple(structure, minimum, maximum) {
   }
   return null;
 }
+function fieldRows(vertices) {
+  if (!vertices.every((value, i) => i === 0 || value > vertices[i - 1])) {
+    const rows = /* @__PURE__ */ new Map();
+    for (let i = 0; i < vertices.length; i++) rows.set(vertices[i], i);
+    return rows;
+  }
+  return {
+    get(vertex2) {
+      let lo = 0, hi = vertices.length;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (vertices[mid] < vertex2) lo = mid + 1;
+        else hi = mid;
+      }
+      return vertices[lo] === vertex2 ? lo : void 0;
+    }
+  };
+}
 function addDataset(fields, contactValues, state, info, values, regions, vertexCount) {
   if (!values || !info.name || !ArrayBuffer.isView(values)) return false;
   const region = regions.find((item) => item.id === info.region);
@@ -32282,7 +32434,7 @@ function addDataset(fields, contactValues, state, info, values, regions, vertexC
     }
   } else {
     if (!constant) {
-      region.fieldIndex ??= new Map(region.vertices.map((vertex2, i) => [vertex2, i]));
+      region.fieldIndex ??= fieldRows(region.vertices);
     }
     field2.groups.set(region.id, { values, index: region.fieldIndex ?? null, constant });
   }
@@ -57068,18 +57220,18 @@ var WebXRManager = class extends EventDispatcher {
       pose = frame.getViewerPose(customReferenceSpace || referenceSpace);
       xrFrame = frame;
       if (pose !== null) {
-        const views2 = pose.views;
+        const views3 = pose.views;
         if (glBaseLayer !== null) {
           renderer.setRenderTargetFramebuffer(newRenderTarget, glBaseLayer.framebuffer);
           renderer.setRenderTarget(newRenderTarget);
         }
         let cameraXRNeedsUpdate = false;
-        if (views2.length !== cameraXR.cameras.length) {
+        if (views3.length !== cameraXR.cameras.length) {
           cameraXR.cameras.length = 0;
           cameraXRNeedsUpdate = true;
         }
-        for (let i = 0; i < views2.length; i++) {
-          const view = views2[i];
+        for (let i = 0; i < views3.length; i++) {
+          const view = views3[i];
           let viewport = null;
           if (glBaseLayer !== null) {
             viewport = glBaseLayer.getViewport(view);
@@ -57119,7 +57271,7 @@ var WebXRManager = class extends EventDispatcher {
         const gpuDepthSensingEnabled = enabledFeatures && enabledFeatures.includes("depth-sensing") && session.depthUsage == "gpu-optimized";
         if (gpuDepthSensingEnabled && supportsGlBinding) {
           glBinding = scope.getBinding();
-          const depthData = glBinding.getDepthInformation(views2[0]);
+          const depthData = glBinding.getDepthInformation(views3[0]);
           if (depthData && depthData.isValid && depthData.texture) {
             depthSensing.init(depthData, session.renderState);
           }
@@ -57128,8 +57280,8 @@ var WebXRManager = class extends EventDispatcher {
         if (cameraAccessEnabled && supportsGlBinding) {
           renderer.state.unbindTexture();
           glBinding = scope.getBinding();
-          for (let i = 0; i < views2.length; i++) {
-            const camera = views2[i].camera;
+          for (let i = 0; i < views3.length; i++) {
+            const camera = views3[i].camera;
             if (camera) {
               let cameraTex = cameraAccessTextures[camera];
               if (!cameraTex) {
@@ -59200,6 +59352,144 @@ var WebGLRenderer = class {
   }
 };
 
+// tdr-topology.mjs
+function exteriorTriangles(region) {
+  const { tetrahedra, vertices } = region;
+  if (!tetrahedra.length) return new Uint32Array();
+  let minimum = Infinity, maximum = -1;
+  for (const vertex2 of vertices) {
+    if (vertex2 < minimum) minimum = vertex2;
+    if (vertex2 > maximum) maximum = vertex2;
+  }
+  const stride = maximum - minimum + 1;
+  const offsets = new Uint32Array(stride + 1);
+  for (const block of tetrahedra.blocks) {
+    for (let i = 0; i < block.length; i += 4) {
+      const p = block[i], q = block[i + 1], r = block[i + 2], s = block[i + 3];
+      const ab2 = Math.min(p, q), cd = Math.min(r, s);
+      const first = Math.min(ab2, cd);
+      const second = ab2 < cd ? Math.min(Math.max(p, q), cd) : Math.min(Math.max(r, s), ab2);
+      offsets[first - minimum + 1] += 3;
+      offsets[second - minimum + 1]++;
+    }
+  }
+  for (let i = 1; i < offsets.length; i++) offsets[i] += offsets[i - 1];
+  const cursor = offsets.slice(0, stride);
+  const pairs = new Float64Array(4 * tetrahedra.length);
+  for (const block of tetrahedra.blocks) {
+    for (let i = 0; i < block.length; i += 4) {
+      let a = block[i] - minimum, b = block[i + 1] - minimum;
+      let c = block[i + 2] - minimum, d = block[i + 3] - minimum;
+      let swap;
+      if (a > b) {
+        swap = a;
+        a = b;
+        b = swap;
+      }
+      if (c > d) {
+        swap = c;
+        c = d;
+        d = swap;
+      }
+      if (a > c) {
+        swap = a;
+        a = c;
+        c = swap;
+      }
+      if (b > d) {
+        swap = b;
+        b = d;
+        d = swap;
+      }
+      if (b > c) {
+        swap = b;
+        b = c;
+        c = swap;
+      }
+      pairs[cursor[a]++] = b * stride + c;
+      pairs[cursor[a]++] = b * stride + d;
+      pairs[cursor[a]++] = c * stride + d;
+      pairs[cursor[b]++] = c * stride + d;
+    }
+  }
+  let total = 0;
+  for (let a = 0; a < stride; a++) {
+    const start = offsets[a], end = offsets[a + 1];
+    if (end > start + 1) pairs.subarray(start, end).sort();
+    let next = start;
+    for (let i = start; i < end; ) {
+      const key = pairs[i++];
+      if (i < end && pairs[i] === key) {
+        while (i < end && pairs[i] === key) i++;
+      } else {
+        pairs[next++] = key;
+      }
+    }
+    cursor[a] = next;
+    total += next - start;
+  }
+  const indices = new Uint32Array(3 * total);
+  let out = 0;
+  for (let a = 0; a < stride; a++) {
+    for (let i = offsets[a]; i < cursor[a]; i++) {
+      const key = pairs[i], b = Math.floor(key / stride);
+      indices[out++] = minimum + a;
+      indices[out++] = minimum + b;
+      indices[out++] = minimum + key - b * stride;
+    }
+  }
+  return indices;
+}
+
+// tdr-overview.mjs
+function createOverviewMapping(vertices, min, max) {
+  const count2 = vertices.length / 3;
+  const samples = Math.min(32768, count2);
+  const values = new Float64Array(samples);
+  const axes = min.map((low, axis) => {
+    const span = max[axis] - low;
+    for (let i = 0; i < samples; i++) {
+      const id = samples > 1 ? Math.round(i * (count2 - 1) / (samples - 1)) : 0;
+      values[i] = vertices[3 * id + axis];
+    }
+    values.sort();
+    const a = values[Math.floor(0.02 * (samples - 1))];
+    const b = values[Math.ceil(0.98 * (samples - 1))];
+    const width = b - a;
+    const dense = width > 0 && width * 8 < span;
+    const coreMin = dense ? Math.max(low, a - 0.1 * width) : low;
+    const coreMax = dense ? Math.min(max[axis], b + 0.1 * width) : max[axis];
+    return { low, span, dense, coreMin, coreMax, coreWidth: coreMax - coreMin };
+  });
+  const largest = Math.max(...axes.map((a) => a.coreWidth));
+  for (const a of axes) {
+    a.extent = a.span ? Math.max(0.28, Math.sqrt(a.coreWidth / largest)) : 0;
+    if (a.dense) {
+      a.lowerTail = Math.log1p((a.coreMin - a.low) / a.coreWidth);
+      const upperTail = Math.log1p((a.low + a.span - a.coreMax) / a.coreWidth);
+      a.tailScale = 0.33 / (a.lowerTail + upperTail);
+    }
+  }
+  function overviewCoordinate(value, axis) {
+    const a = axes[axis];
+    if (a.span === 0) return 0;
+    let fraction = (value - a.low) / a.span;
+    if (a.dense) {
+      const start = a.lowerTail * a.tailScale;
+      if (value < a.coreMin) {
+        fraction = start - a.tailScale * Math.log1p((a.coreMin - value) / a.coreWidth);
+      } else if (value > a.coreMax) {
+        fraction = start + 0.67 + a.tailScale * Math.log1p((value - a.coreMax) / a.coreWidth);
+      } else {
+        fraction = start + 0.67 * (value - a.coreMin) / a.coreWidth;
+      }
+    }
+    return a.extent * (fraction - 0.5);
+  }
+  overviewCoordinate.axes = axes;
+  return overviewCoordinate;
+}
+
 // node_modules/three/examples/jsm/controls/OrbitControls.js
 var _changeEvent = { type: "change" };
 var _startEvent = { type: "start" };
@@ -60070,73 +60360,30 @@ var views = {
   xz: [[0, 1, 0], [0, 0, -1]],
   yz: [[-1, 0, 0], [0, 0, -1]]
 };
-var tetFaces = [[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]];
 var tetEdges = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 var sectionTolerance = 1e-9;
 var motionLineBudget = 48e3;
 function point(array, id) {
   return new V().fromArray(array, 3 * id);
 }
-function meshDetailBox(xyz, bounds) {
-  const detail = bounds.clone();
-  const count2 = xyz.length / 3;
-  const samples = Math.min(count2, 32768);
-  if (samples < 2 || bounds.isEmpty()) return null;
-  const coordinates = new Float32Array(samples);
-  for (let axis = 0; axis < 3; axis++) {
-    const min = bounds.min.getComponent(axis), max = bounds.max.getComponent(axis);
-    for (let i = 0; i < samples; i++) {
-      const id = Math.round(i * (count2 - 1) / (samples - 1));
-      coordinates[i] = xyz[3 * id + axis];
-    }
-    coordinates.sort();
-    const low = coordinates[Math.floor((samples - 1) * 0.02)];
-    const high = coordinates[Math.ceil((samples - 1) * 0.98)];
-    const width = high - low;
-    if (width * 8 < max - min) {
-      detail.min.setComponent(axis, Math.max(min, low - 0.1 * width));
-      detail.max.setComponent(axis, Math.min(max, high + 0.1 * width));
-    }
-  }
-  const size = detail.getSize(new V());
-  const extent = Math.max(size.x, size.y, size.z);
-  const full = bounds.getSize(new V());
-  return extent > 0 && 4 * extent < Math.max(full.x, full.y, full.z) ? detail : null;
+function meshDetailBox(axes, center, span) {
+  const extent = Math.max(...axes.map((a) => a.coreWidth));
+  if (extent <= 0 || 4 * extent >= span) return null;
+  return new Box3(
+    new V(...axes.map((a) => a.coreMin)).sub(center).divideScalar(span),
+    new V(...axes.map((a) => a.coreMax)).sub(center).divideScalar(span)
+  );
 }
-function exteriorFaces(tetrahedra, vertices, local) {
-  if (!tetrahedra.length) return [];
-  const width = vertices.length;
-  const small = width ** 3 <= Number.MAX_SAFE_INTEGER;
-  const widthBig = BigInt(width);
-  const faces = small ? new Float64Array(4 * tetrahedra.length) : new BigUint64Array(4 * tetrahedra.length);
-  let end = 0;
-  for (const tet of tetrahedra) {
-    const ids = Array.from(tet, (id) => local.get(id)).sort((a, b) => a - b);
-    for (const [i, j, k] of tetFaces) {
-      const a = ids[i], b = ids[j], c = ids[k];
-      faces[end++] = small ? (a * width + b) * width + c : (BigInt(a) * widthBig + BigInt(b)) * widthBig + BigInt(c);
-    }
-  }
-  faces.sort();
-  const boundary = [];
-  for (let i = 0; i < faces.length; i++) {
-    const key = faces[i];
-    if (faces[i - 1] === key || faces[i + 1] === key) continue;
-    if (small) {
-      boundary.push([
-        vertices[Math.floor(key / (width * width))],
-        vertices[Math.floor(key / width) % width],
-        vertices[key % width]
-      ]);
-    } else {
-      boundary.push([
-        vertices[Number(key / (widthBig * widthBig))],
-        vertices[Number(key / widthBig % widthBig)],
-        vertices[Number(key % widthBig)]
-      ]);
-    }
-  }
-  return boundary;
+function overviewView(axes) {
+  const layers = [0, 1, 2].filter((i) => axes[i].dense).sort((i, j) => axes[j].span / axes[j].coreWidth - axes[i].span / axes[i].coreWidth);
+  if (!layers.length) return views.iso;
+  const vertical = layers[0];
+  const [horizontal] = [0, 1, 2].filter((i) => i !== vertical).sort((i, j) => axes[j].extent - axes[i].extent);
+  const a = axes[vertical];
+  const up = new V().setComponent(vertical, a.coreMin + a.coreMax < 2 * a.low + a.span ? -1 : 1);
+  const right = new V().setComponent(horizontal, 1);
+  const camera = right.clone().cross(up).multiplyScalar(1.5).addScaledVector(up, 0.6).addScaledVector(right, 0.65);
+  return [camera.toArray(), up.toArray()];
 }
 function triangulate(polygon, coords) {
   if (polygon.length === 3) return [polygon];
@@ -60151,40 +60398,92 @@ function triangulate(polygon, coords) {
   const contour = points.map((p) => new UV(p.getComponent(uv[0]), p.getComponent(uv[1])));
   return ShapeUtils.triangulateShape(contour, []).map((tri) => tri.map((i) => polygon[i]));
 }
-function edgeIndices(faces) {
-  const edges = /* @__PURE__ */ new Map();
-  const add = (a, b) => edges.set(Math.min(a, b) + "/" + Math.max(a, b), [a, b]);
+function localEdges(faces, exterior, local, width) {
+  const keys = new Float64Array(exterior.length + faces.reduce((n, face) => n + face.length, 0));
+  let offset = 0;
+  const add = (first, second) => {
+    const a = local(first), b = local(second);
+    keys[offset++] = Math.min(a, b) * width + Math.max(a, b);
+  };
   for (const face of faces) {
-    for (let i = 0; i < face.length; i++) {
-      add(face[i], face[(i + 1) % face.length]);
-    }
+    for (let i = 0; i < face.length; i++) add(face[i], face[(i + 1) % face.length]);
   }
-  return [...edges.values()];
+  for (let i = 0; i < exterior.length; i += 3) {
+    const a = exterior[i], b = exterior[i + 1], c = exterior[i + 2];
+    add(a, b);
+    add(b, c);
+    add(c, a);
+  }
+  keys.sort();
+  let count2 = 0;
+  for (let i = 0; i < keys.length; i++) if (i === 0 || keys[i] !== keys[i - 1]) count2++;
+  const result = new Uint32Array(2 * count2);
+  let write = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (i && key === keys[i - 1]) continue;
+    const a = Math.floor(key / width);
+    result[write++] = a;
+    result[write++] = key - a * width;
+  }
+  return result;
 }
 function volumeEdgeIndices(region) {
-  const width = region.vertices.length;
-  const local = new Map(region.vertices.map((id, i) => [id, i]));
-  const pairCount = 6 * region.tetrahedra.length + region.faces.reduce((n, face) => n + face.length, 0);
-  const pairs = new Float64Array(pairCount);
-  let end = 0;
-  const add = (a, b) => {
-    const ia = local.get(a), ib = local.get(b);
-    pairs[end++] = Math.min(ia, ib) * width + Math.max(ia, ib);
-  };
-  for (const tet of region.tetrahedra) for (const [a, b] of tetEdges) add(tet[a], tet[b]);
-  for (const face of region.faces) for (let i = 0; i < face.length; i++) add(face[i], face[(i + 1) % face.length]);
-  pairs.sort();
-  let count2 = 0;
-  for (let i = 0; i < pairs.length; i++) if (pairs[i] !== pairs[i - 1]) count2++;
-  const index = new Uint32Array(2 * count2);
-  let offset = 0;
-  for (let i = 0; i < pairs.length; i++) {
-    const key = pairs[i];
-    if (key === pairs[i - 1]) continue;
-    index[offset++] = Math.floor(key / width);
-    index[offset++] = key % width;
+  const vertices = region.vertices, width = vertices.length;
+  let min = Infinity, max = -1;
+  for (const id of vertices) {
+    min = Math.min(min, id);
+    max = Math.max(max, id);
   }
-  return new BufferAttribute(index, 1);
+  const toLocal = new Uint32Array(max - min + 1);
+  for (let i = 0; i < width; i++) toLocal[vertices[i] - min] = i;
+  function visitEdges(visit) {
+    for (const block of region.tetrahedra.blocks) {
+      for (let i = 0; i < block.length; i += 4) {
+        const a = toLocal[block[i] - min], b = toLocal[block[i + 1] - min];
+        const c = toLocal[block[i + 2] - min], d = toLocal[block[i + 3] - min];
+        visit(a, b);
+        visit(a, c);
+        visit(a, d);
+        visit(b, c);
+        visit(b, d);
+        visit(c, d);
+      }
+    }
+    for (const face of region.faces) {
+      for (let i = 0; i < face.length; i++) {
+        visit(toLocal[face[i] - min], toLocal[face[(i + 1) % face.length] - min]);
+      }
+    }
+  }
+  const offsets = new Uint32Array(width + 1);
+  visitEdges((a, b) => offsets[Math.min(a, b) + 1]++);
+  for (let i = 1; i < offsets.length; i++) offsets[i] += offsets[i - 1];
+  const neighbors = new Uint32Array(offsets[width]);
+  const ends = offsets.slice(0, width);
+  visitEdges((a, b) => {
+    neighbors[ends[Math.min(a, b)]++] = Math.max(a, b);
+  });
+  let count2 = 0;
+  for (let a = 0; a < width; a++) {
+    const start = offsets[a], end = offsets[a + 1];
+    if (end > start + 1) neighbors.subarray(start, end).sort();
+    let out = start;
+    for (let i = start; i < end; i++) {
+      if (i === start || neighbors[i] !== neighbors[out - 1]) neighbors[out++] = neighbors[i];
+    }
+    ends[a] = out;
+    count2 += out - start;
+  }
+  const result = new Uint32Array(2 * count2);
+  let write = 0;
+  for (let a = 0; a < width; a++) {
+    for (let i = offsets[a]; i < ends[a]; i++) {
+      result[write++] = a;
+      result[write++] = neighbors[i];
+    }
+  }
+  return new BufferAttribute(result, 1);
 }
 function orderSection(hits, uv) {
   const center = hits.reduce((sum, { p }) => sum.add(p), new V()).divideScalar(hits.length);
@@ -60240,19 +60539,19 @@ function lineCount({ geometry: geometry2 }) {
 }
 function previewLineGeometry(line, size, edges) {
   const source = line.geometry;
-  const colors = source.getAttribute("color");
+  const colors2 = source.getAttribute("color");
   const previous = line.userData.motionPreview;
-  if (previous?.size === size && previous.colors === colors) return previous.geometry;
+  if (previous?.size === size && previous.colors === colors2) return previous.geometry;
   previous?.geometry.dispose();
   const positions = source.getAttribute("position");
   const sample = new Float32Array(6 * size);
-  const rgb = colors && new Float32Array(6 * size);
+  const rgb = colors2 && new Float32Array(6 * size);
   let offset = 0;
   for (let slot = 0; slot < size; slot++) {
     const edge = Math.floor((slot + 0.5) * edges / size);
     for (let endpoint = 2 * edge; endpoint < 2 * edge + 2; endpoint++) {
       const index = source.index ? source.index.getX(endpoint) : endpoint;
-      if (rgb) rgb.set([colors.getX(index), colors.getY(index), colors.getZ(index)], offset);
+      if (rgb) rgb.set([colors2.getX(index), colors2.getY(index), colors2.getZ(index)], offset);
       sample[offset++] = positions.getX(index);
       sample[offset++] = positions.getY(index);
       sample[offset++] = positions.getZ(index);
@@ -60261,7 +60560,7 @@ function previewLineGeometry(line, size, edges) {
   const geometry2 = new BufferGeometry();
   geometry2.setAttribute("position", new BufferAttribute(sample, 3));
   if (rgb) geometry2.setAttribute("color", new BufferAttribute(rgb, 3));
-  line.userData.motionPreview = { size, colors, geometry: geometry2 };
+  line.userData.motionPreview = { size, colors: colors2, geometry: geometry2 };
   return geometry2;
 }
 function releaseGroup(group) {
@@ -60445,17 +60744,21 @@ var TdrScene = class {
     });
     return controls;
   }
-  setGeometry(data2, initialVisibility) {
+  setGeometry(data2, initialVisibility, overview2 = false) {
     releaseGroup(this.body);
     releaseGroup(this.cuts);
     this.clearPins();
     this.source = data2;
     const native = new Box3();
-    for (let i = 0; i < data2.vertexCount; i++) native.expandByPoint(point(data2.vertices, i));
+    const position = new V();
+    for (let i = 0; i < data2.vertexCount; i++) native.expandByPoint(position.fromArray(data2.vertices, 3 * i));
     this.nativeBounds = native;
     this.center = native.getCenter(new V());
     this.span = Math.max(...native.getSize(new V()).toArray()) || 1;
-    this.xyz = Float32Array.from(data2.vertices, (value, i) => (value - this.center.getComponent(i % 3)) / this.span);
+    this.overview = overview2;
+    this.overviewCoordinate = createOverviewMapping(data2.vertices, native.min.toArray(), native.max.toArray());
+    this.xyz = new Float32Array(data2.vertices.length);
+    this.updateCoordinates();
     this.field = null;
     this.section = null;
     this.onlyCut = false;
@@ -60463,8 +60766,41 @@ var TdrScene = class {
     this.materials = materialPalette(data2.regions);
     this.parts = data2.regions.map((region) => this.buildRegion(region, initialVisibility(region)));
     this.setMeshMode(this.meshMode);
-    this.detailBox = meshDetailBox(this.xyz, this.boxForVisible());
-    this.setView(data2.dimension === 3 ? "iso" : "xy", this.detailBox);
+    this.detailBox = meshDetailBox(this.overviewCoordinate.axes, this.center, this.span);
+    this.setView(data2.dimension === 3 ? "iso" : "xy", overview2 ? null : this.detailBox);
+  }
+  updateCoordinates() {
+    const vertices = this.source.vertices;
+    const center = this.center.toArray();
+    for (let k = 0; k < vertices.length; k++) {
+      const axis = k % 3;
+      this.xyz[k] = this.overview ? this.overviewCoordinate(vertices[k], axis) : (vertices[k] - center[axis]) / this.span;
+    }
+  }
+  setOverview(active) {
+    if (!this.source || active === this.overview) return;
+    if (this.section) this.setSection(null, false);
+    this.clearPins();
+    this.overview = active;
+    this.updateCoordinates();
+    for (const part of this.parts) {
+      const positions = part.mesh.geometry.getAttribute("position");
+      const ids = part.region.vertices;
+      for (let i = 0; i < ids.length; i++) {
+        const k = 3 * ids[i];
+        positions.setXYZ(i, this.xyz[k], this.xyz[k + 1], this.xyz[k + 2]);
+      }
+      positions.needsUpdate = true;
+      for (const object of part.group.children) {
+        object.geometry.boundingSphere = null;
+        if (object.userData.motionPreview) {
+          object.userData.motionPreview.geometry.dispose();
+          delete object.userData.motionPreview;
+        }
+      }
+      part.mesh.geometry.computeBoundingBox();
+    }
+    this.setView(this.view, null);
   }
   materialColor(name) {
     return this.materials.get(name);
@@ -60472,18 +60808,43 @@ var TdrScene = class {
   buildRegion(region, visible2) {
     const group = new Group();
     const color = new Color(this.materialColor(region.material));
-    const map = new Map(region.vertices.map((id, local) => [id, local]));
-    const faces = [...region.faces, ...exteriorFaces(region.tetrahedra, region.vertices, map)];
-    const triangles = faces.flatMap((face) => triangulate(face, this.xyz));
-    const positions = new Float32BufferAttribute(region.vertices.flatMap((id) => [
-      this.xyz[id * 3],
-      this.xyz[id * 3 + 1],
-      this.xyz[id * 3 + 2]
-    ]), 3);
-    const toLocal = (blocks) => blocks.flatMap((indices) => Array.from(indices, (id) => map.get(id)));
+    const vertices = region.vertices;
+    let minimum = Infinity, maximum = -1;
+    for (const id of vertices) {
+      minimum = Math.min(minimum, id);
+      maximum = Math.max(maximum, id);
+    }
+    const localIndex = new Uint32Array(vertices.length ? maximum - minimum + 1 : 0);
+    const local = (id) => localIndex[id - minimum];
+    const coords = new Float32Array(3 * vertices.length);
+    for (let i = 0; i < vertices.length; i++) {
+      const id = vertices[i];
+      localIndex[id - minimum] = i;
+      coords[i * 3] = this.xyz[id * 3];
+      coords[i * 3 + 1] = this.xyz[id * 3 + 1];
+      coords[i * 3 + 2] = this.xyz[id * 3 + 2];
+    }
+    const positions = new BufferAttribute(coords, 3);
+    const exterior = exteriorTriangles(region);
+    const nIndices = region.faces.reduce((n, face) => n + 3 * (face.length - 2), 0);
+    const all2 = region.faces.length ? new Uint32Array(nIndices + exterior.length) : exterior;
+    let end = 0;
+    for (const face of region.faces) {
+      if (face.length === 3) {
+        all2.set(face, end);
+        end += 3;
+      } else {
+        for (const tri of triangulate(face, this.source.vertices)) {
+          all2.set(tri, end);
+          end += 3;
+        }
+      }
+    }
+    if (all2 !== exterior) all2.set(exterior, end);
+    const triangleIndices = all2.subarray(0, end + exterior.length);
     const geom = new BufferGeometry();
     geom.setAttribute("position", positions);
-    geom.setIndex(toLocal(triangles));
+    geom.setIndex(new BufferAttribute(triangleIndices.map(local), 1));
     geom.computeVertexNormals();
     geom.computeBoundingBox();
     const mat = new MeshStandardMaterial({
@@ -60498,23 +60859,28 @@ var TdrScene = class {
     const mesh = new Mesh(geom, mat);
     const lineGeo = new BufferGeometry();
     lineGeo.setAttribute("position", positions);
-    lineGeo.setIndex(toLocal(edgeIndices(faces)));
+    lineGeo.setIndex(new BufferAttribute(localEdges(region.faces, exterior, local, vertices.length), 1));
     const wire = new LineSegments(
       lineGeo,
       new LineBasicMaterial({ color: "#e2f0ff", opacity: 0.36, transparent: true, depthWrite: false })
     );
     const contactsGeo = new BufferGeometry();
     contactsGeo.setAttribute("position", positions);
-    contactsGeo.setIndex(toLocal(region.segments));
+    const segments = new Uint32Array(2 * region.segments.length);
+    for (let i = 0; i < region.segments.length; i++) {
+      segments[2 * i] = local(region.segments[i][0]);
+      segments[2 * i + 1] = local(region.segments[i][1]);
+    }
+    contactsGeo.setIndex(new BufferAttribute(segments, 1));
     const line = new LineSegments(contactsGeo, new LineBasicMaterial({ color }));
     line.renderOrder = region.contact ? 5 : 0;
-    const part = { region, group, mesh, wire, line, color, triangles, shown: visible2 };
+    const part = { region, group, mesh, wire, line, color, triangleIndices, shown: visible2 };
     mesh.userData.part = line.userData.part = wire.userData.part = part;
     group.add(mesh, wire, line);
     if (region.points.length) {
       const pointGeo = new BufferGeometry();
       pointGeo.setAttribute("position", positions);
-      pointGeo.setIndex(region.points.map((id) => map.get(id)));
+      pointGeo.setIndex(new BufferAttribute(Uint32Array.from(region.points, local), 1));
       part.points = new Points(pointGeo, new PointsMaterial({
         color,
         size: 5,
@@ -60530,8 +60896,11 @@ var TdrScene = class {
   resize() {
     const width = this.host.clientWidth, height = this.host.clientHeight;
     if (!width || !height) return;
-    const size = this.halfHeight ?? 0.55;
     const aspect2 = width / height;
+    if (this.overview && !this.frameBox && this.overviewRadius) {
+      this.halfHeight = this.overviewRadius * Math.max(1, 1 / aspect2) * 1.06;
+    }
+    const size = this.halfHeight ?? 0.55;
     this.camera.top = size;
     this.camera.bottom = -size;
     this.camera.left = -size * aspect2;
@@ -60546,7 +60915,7 @@ var TdrScene = class {
     return box;
   }
   setView(name, box = this.frameBox) {
-    const [direction, up] = views[name];
+    const [direction, up] = this.overview && name === "iso" ? overviewView(this.overviewCoordinate.axes) : views[name];
     this.view = name;
     clearTimeout(this.motionEnd);
     this.moving = false;
@@ -60559,7 +60928,7 @@ var TdrScene = class {
     this.frameBounds(null);
   }
   focusMeshDetail() {
-    if (this.detailBox) this.frameBounds(this.detailBox);
+    if (this.detailBox && !this.overview) this.frameBounds(this.detailBox);
   }
   focusRegion(id) {
     const part = this.parts.find((item) => item.region.id === id);
@@ -60586,6 +60955,10 @@ var TdrScene = class {
     const size = projected.getSize(new V());
     const aspect2 = this.host.clientWidth / Math.max(1, this.host.clientHeight);
     this.halfHeight = (Math.max(size.y / 2, size.x / (2 * aspect2)) || this.halfHeight || 0.5) * 1.17;
+    if (this.overview && !bounds) {
+      this.overviewRadius = box.getSize(new V()).length() / 2;
+      if (this.overviewRadius) this.halfHeight = this.overviewRadius * Math.max(1, 1 / aspect2) * 1.06;
+    }
     this.resize();
     this.controls.update();
   }
@@ -60626,7 +60999,8 @@ var TdrScene = class {
       this.previewShown = this.drawModel();
       this.host.classList.toggle("mesh-preview", this.previewShown);
       this.orientation();
-      if (this.source && this.host.clientHeight) {
+      this.scaleText.hidden = !this.source || this.overview;
+      if (this.source && !this.overview && this.host.clientHeight) {
         const total = 2 * this.halfHeight * this.span / this.camera.zoom;
         const perPixel = total / this.host.clientHeight;
         const target = Math.max(1e-15, 84 * perPixel);
@@ -60742,6 +61116,7 @@ var TdrScene = class {
     this.draw();
   }
   setSection(section, onlyCut) {
+    if (this.overview && section) return;
     this.section = section && {
       ...section,
       normalized: (section.value - this.center.getComponent(section.axis)) / this.span
@@ -60781,7 +61156,8 @@ var TdrScene = class {
           }
         }
       } else {
-        for (const tri of part.triangles) {
+        for (let i = 0; i < part.triangleIndices.length; i += 3) {
+          const tri = part.triangleIndices.subarray(i, i + 3);
           if (!meetsPlane(this.xyz, tri, axis, normalized)) continue;
           const hit = intersections(Array.from(tri, (id) => point(this.xyz, id)), [[0, 1], [1, 2], [2, 0]], axis, normalized);
           if (hit.length === 2) segments.push(hit.map((h) => h.p));
@@ -60861,6 +61237,10 @@ var TdrScene = class {
     const hit = hits.find((entry) => entry.distance - hits[0].distance < 1e-10 && entry.object.userData.part.region.contact) ?? hits[0];
     if (!hit) return;
     const part = hit.object.userData.part;
+    if (this.overview) {
+      this.onPick({ region: part.region, position: null, value: NaN });
+      return;
+    }
     if (hit.object.isPoints) hit.point.fromBufferAttribute(hit.object.geometry.getAttribute("position"), hit.index);
     const position = hit.point.clone().multiplyScalar(this.span).add(this.center).toArray();
     if (this.measure) {
@@ -60881,7 +61261,7 @@ var TdrScene = class {
       let value = NaN;
       if (this.field && hit.faceIndex != null) {
         const layer = hit.object.userData;
-        const tri = layer.section ? null : part.triangles[hit.faceIndex];
+        const tri = layer.section ? null : part.triangleIndices.subarray(3 * hit.faceIndex, 3 * hit.faceIndex + 3);
         if (tri) {
           const weights = Triangle.getBarycoord(
             hit.point,
@@ -60927,6 +61307,319 @@ var TdrScene = class {
   }
 };
 
+// tdr-canvas.mjs
+var views2 = { xy: [0, 1, 2, -1], xz: [0, 2, 1, 1], yz: [1, 2, 0, -1] };
+var packed = (rgb) => (4278190080 | (rgb & 255) << 16 | rgb & 65280 | rgb >>> 16) >>> 0;
+var darkPixel = packed(1254712);
+var missingPixel = packed(4609642);
+var meshPixel = packed(11783129);
+var highlighted = packed(16177555);
+var colors = Uint32Array.from({ length: 256 }, (_, i) => packed(fieldColor(i / 255, {
+  low: 0,
+  high: 1,
+  log: false
+}, new Color()).getHex()));
+function surfaceTriangles(region, xyz) {
+  const capacity = region.faces.reduce((sum, face) => sum + Math.max(0, face.length - 2) * 3, 0);
+  const result = new Uint32Array(capacity);
+  let cursor = 0;
+  for (const face of region.faces) {
+    if (face.length === 3) {
+      result.set(face, cursor);
+      cursor += 3;
+    } else for (const tri of triangulate(face, xyz)) {
+      result.set(tri, cursor);
+      cursor += 3;
+    }
+  }
+  return result.subarray(0, cursor);
+}
+function fieldPixel(value, scale) {
+  const v = scale.log ? Math.log10(value) : value;
+  if (!Number.isFinite(v)) return missingPixel;
+  const ratio = scale.low === scale.high ? 0.55 : (v - scale.low) / (scale.high - scale.low);
+  return colors[Math.min(255, Math.max(0, Math.round(ratio * 255)))];
+}
+function paintTriangles(frame, indices, part, field2, scale, component, mode) {
+  const { screen, width, height, depth, ids, pixels } = frame;
+  const wire = mode === "wire";
+  const edges = mode !== "surface";
+  const useField = field2 && !wire && (!part.region.contact || field2.groups.has(part.region.id));
+  const region = part.region.id;
+  const solid = part.selected ? highlighted : part.pixel;
+  const line = wire ? solid : meshPixel;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
+    const ax = screen[a], ay = screen[a + 1], bx = screen[b], by = screen[b + 1];
+    const cx = screen[c], cy = screen[c + 1];
+    const area2 = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (!area2) continue;
+    const minX = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5));
+    const maxX = Math.min(width - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
+    const minY = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5));
+    const maxY = Math.min(height - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+    if (minX > maxX || minY > maxY) continue;
+    const adx = (by - cy) / area2, ady = (cx - bx) / area2;
+    const bdx = (cy - ay) / area2, bdy = (ax - cx) / area2;
+    const borderA = edges ? Math.hypot(adx, ady) * 0.55 : 0;
+    const borderB = edges ? Math.hypot(bdx, bdy) * 0.55 : 0;
+    const borderC = edges ? Math.hypot(adx + bdx, ady + bdy) * 0.55 : 0;
+    const az = screen[a + 2], bz = screen[b + 2], cz = screen[c + 2];
+    let av, bv, cv;
+    if (useField) {
+      av = vertexValue(field2, region, indices[i], component);
+      bv = vertexValue(field2, region, indices[i + 1], component);
+      cv = vertexValue(field2, region, indices[i + 2], component);
+    }
+    for (let y = minY; y <= maxY; y++) {
+      let u = adx * (minX + 0.5 - cx) + ady * (y + 0.5 - cy);
+      let v = bdx * (minX + 0.5 - cx) + bdy * (y + 0.5 - cy);
+      for (let x = minX, p = y * width + minX; x <= maxX; x++, p++, u += adx, v += bdx) {
+        const w = 1 - u - v;
+        if (u < -1e-9 || v < -1e-9 || w < -1e-9) continue;
+        const z = az * u + bz * v + cz * w;
+        if (z < depth[p] - 1e-12) continue;
+        depth[p] = z;
+        ids[p] = region;
+        if (edges && (u < borderA || v < borderB || w < borderC)) pixels[p] = line;
+        else pixels[p] = wire ? darkPixel : useField ? fieldPixel(u * av + v * bv + w * cv, scale) : solid;
+      }
+    }
+  }
+}
+function paintLine(frame, first, last, part, field2, scale, component) {
+  const { screen, width, height, depth, ids, pixels } = frame;
+  const a = first * 3, b = last * 3;
+  const dx = screen[b] - screen[a], dy = screen[b + 1] - screen[a + 1];
+  const len = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy), 1));
+  const radius = first === last ? 2 : 0;
+  const dz = screen[b + 2] - screen[a + 2];
+  const useField = field2 && (!part.region.contact || field2.groups.has(part.region.id));
+  const av = useField && vertexValue(field2, part.region.id, first, component);
+  const bv = useField && vertexValue(field2, part.region.id, last, component);
+  for (let j = 0; j <= len; j++) {
+    const t = j / len;
+    const px = Math.floor(screen[a] + t * dx), py = Math.floor(screen[a + 1] + t * dy);
+    const z = screen[a + 2] + t * dz;
+    const color = useField ? fieldPixel(av + (bv - av) * t, scale) : part.selected ? highlighted : part.pixel;
+    for (let y = Math.max(0, py - radius); y <= Math.min(height - 1, py + radius); y++) {
+      for (let x = Math.max(0, px - radius); x <= Math.min(width - 1, px + radius); x++) {
+        const p = y * width + x;
+        if (z < depth[p] - 1e-12) continue;
+        ids[p] = part.region.id;
+        depth[p] = z;
+        pixels[p] = color;
+      }
+    }
+  }
+}
+var CanvasTdrScene = class {
+  constructor(host, hud, scaleText, onPick) {
+    this.isCanvas = true;
+    this.host = host;
+    this.hud = hud;
+    this.scaleText = scaleText;
+    this.onPick = onPick;
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "render-canvas";
+    this.canvas.setAttribute("aria-label", "TDR \u4E8C\u7EF4\u6B63\u6295\u5F71\u89C6\u7A97");
+    this.ctx = this.canvas.getContext("2d", { alpha: false });
+    if (!this.ctx) throw Error("\u5F53\u524D\u6D4F\u89C8\u5668\u65E0\u6CD5\u521B\u5EFA Canvas 2D \u753B\u5E03\u3002");
+    host.prepend(this.canvas);
+    this.meshMode = "surface";
+    this.view = "xy";
+    this.pending = 0;
+    this.controls = { target: new Vector3() };
+    this.pan = [0, 0];
+    this.zoom = 1;
+    this.canvas.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const old = this.zoom;
+      this.zoom = Math.max(0.2, Math.min(150, old * Math.exp(-ev.deltaY * 1e-3)));
+      const ratio = this.zoom / old;
+      this.pan[0] = (this.pan[0] - ev.offsetX + this.canvas.clientWidth / 2) * ratio + ev.offsetX - this.canvas.clientWidth / 2;
+      this.pan[1] = (this.pan[1] - ev.offsetY + this.canvas.clientHeight / 2) * ratio + ev.offsetY - this.canvas.clientHeight / 2;
+      this.draw();
+    }, { passive: false });
+    this.canvas.addEventListener("pointerdown", (e) => {
+      this.drag = [e.clientX, e.clientY, ...this.pan];
+      this.canvas.setPointerCapture(e.pointerId);
+    });
+    this.canvas.addEventListener("pointermove", (e) => {
+      if (!this.drag) return;
+      this.pan = [this.drag[2] + e.clientX - this.drag[0], this.drag[3] + e.clientY - this.drag[1]];
+      this.draw();
+    });
+    this.canvas.addEventListener("pointerup", (e) => {
+      if (this.drag && Math.hypot(e.clientX - this.drag[0], e.clientY - this.drag[1]) < 4) {
+        const box = this.canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - box.left) * this.canvas.width / box.width);
+        const y = Math.floor((e.clientY - box.top) * this.canvas.height / box.height);
+        const region = this.parts?.find(({ region: region2 }) => region2.id === this.frame?.ids[y * this.canvas.width + x])?.region;
+        if (region) this.onPick({ region });
+      }
+      this.drag = null;
+    });
+    this.canvas.addEventListener("pointercancel", () => {
+      this.drag = null;
+    });
+    this.canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+    new ResizeObserver(() => this.draw()).observe(host);
+  }
+  setGeometry(data2, initialVisibility, overview2 = false) {
+    this.source = data2;
+    this.nativeBounds = new Box3().setFromArray(data2.vertices);
+    this.center = this.nativeBounds.getCenter(new Vector3());
+    this.span = Math.max(...this.nativeBounds.getSize(new Vector3()).toArray()) || 1;
+    this.materials = materialPalette(data2.regions);
+    this.field = null;
+    this.detailBox = null;
+    this.screen = new Float32Array(data2.vertices.length);
+    this.overviewMapping = createOverviewMapping(data2.vertices, this.nativeBounds.min.toArray(), this.nativeBounds.max.toArray());
+    this.parts = data2.regions.map((region) => {
+      const box = new Box3();
+      const point2 = new Vector3();
+      for (const id of region.vertices) box.expandByPoint(point2.fromArray(data2.vertices, 3 * id));
+      return {
+        region,
+        box,
+        shown: initialVisibility(region),
+        pixel: packed(new Color(this.materialColor(region.material)).getHex()),
+        volumeSurface: exteriorTriangles(region),
+        faces: surfaceTriangles(region, data2.vertices)
+      };
+    });
+    this.parts.sort((a, b) => Number(a.region.contact) - Number(b.region.contact));
+    this.view = "xy";
+    this.setOverview(overview2);
+  }
+  materialColor(name) {
+    return this.materials.get(name);
+  }
+  setView(name) {
+    this.view = views2[name] ? name : "xy";
+    this.fit();
+  }
+  setOverview(active) {
+    this.overview = active;
+    const native = this.source.vertices;
+    const center = this.center.toArray();
+    const map = active ? this.overviewMapping : (value, axis) => (value - center[axis]) / this.span;
+    this.xyz = Float32Array.from(native, (value, i) => map(value, i % 3));
+    this.map = map;
+    this.fit();
+  }
+  fit() {
+    this.frameBox = this.overview ? this.nativeBounds.clone() : new Box3();
+    if (!this.overview) {
+      for (const part of this.parts) if (part.shown) this.frameBox.union(part.box);
+    }
+    this.resetView();
+  }
+  focusRegion(id) {
+    const part = this.parts.find((p) => p.region.id === id);
+    if (part) {
+      this.frameBox = part.box;
+      this.resetView();
+    }
+  }
+  resetView() {
+    this.zoom = 1;
+    this.pan = [0, 0];
+    this.draw();
+  }
+  setVisibility(ids) {
+    for (const p of this.parts) p.shown = ids.has(p.region.id);
+    this.draw();
+  }
+  setHighlight(id) {
+    for (const p of this.parts) p.selected = p.region.id === id;
+    this.draw();
+  }
+  setField(field2, scale, component) {
+    this.field = field2;
+    this.scale = scale;
+    this.component = component;
+    this.draw();
+  }
+  setMeshMode(mode) {
+    this.meshMode = mode;
+    this.draw();
+  }
+  clearPins() {
+  }
+  setSection() {
+  }
+  draw() {
+    if (!this.pending) this.pending = requestAnimationFrame(() => {
+      this.pending = 0;
+      this.render();
+    });
+  }
+  render() {
+    if (!this.source) return;
+    const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight);
+    if (!this.frame || width !== this.frame.width || height !== this.frame.height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+      const image = this.ctx.createImageData(width, height);
+      this.frame = {
+        width,
+        height,
+        image,
+        pixels: new Uint32Array(image.data.buffer),
+        depth: new Float64Array(width * height),
+        ids: new Int32Array(width * height)
+      };
+    }
+    const frame = this.frame;
+    frame.screen = this.screen;
+    frame.depth.fill(-Infinity);
+    frame.ids.fill(-1);
+    frame.pixels.fill(darkPixel);
+    const [h, v, d, sign2] = views2[this.view];
+    const bounds = this.frameBox ?? this.nativeBounds;
+    if (bounds.isEmpty()) {
+      this.ctx.putImageData(frame.image, 0, 0);
+      return;
+    }
+    const lo = bounds.min.toArray().map(this.map), hi = bounds.max.toArray().map(this.map);
+    const dx = hi[h] - lo[h], dy = hi[v] - lo[v];
+    const factor = this.zoom * 0.85 / (Math.max(dx / width, dy / height) || 1 / Math.min(width, height));
+    const tx = width / 2 + this.pan[0] - factor * (lo[h] + hi[h]) / 2;
+    const ty = height / 2 + this.pan[1] - factor * (lo[v] + hi[v]) / 2;
+    for (let i = 0; i < this.screen.length; i += 3) {
+      this.screen[i] = this.xyz[i + h] * factor + tx;
+      this.screen[i + 1] = this.xyz[i + v] * factor + ty;
+      this.screen[i + 2] = sign2 * this.xyz[i + d];
+    }
+    for (const p of this.parts) {
+      if (!p.shown) continue;
+      paintTriangles(frame, p.volumeSurface, p, this.field, this.scale, this.component, this.meshMode);
+      paintTriangles(frame, p.faces, p, this.field, this.scale, this.component, this.meshMode);
+      const lineField = this.meshMode === "wire" ? null : this.field;
+      for (const [a, b] of p.region.segments) paintLine(frame, a, b, p, lineField, this.scale, this.component);
+      for (const a of p.region.points) paintLine(frame, a, a, p, lineField, this.scale, this.component);
+    }
+    this.ctx.putImageData(frame.image, 0, 0);
+    this.hud.hidden = true;
+    if (this.overview) this.scaleText.hidden = true;
+    else {
+      this.scaleText.hidden = false;
+      const nativePerPixel = this.span / factor;
+      const desired = 64 * nativePerPixel;
+      const power = 10 ** Math.floor(Math.log10(desired));
+      const length = ([5, 2, 1].find((n) => n * power <= desired) ?? 1) * power;
+      this.scaleText.style.setProperty("--scale-width", length / nativePerPixel + "px");
+      this.scaleText.textContent = Number(length.toPrecision(4)) + " " + (this.source.unit === "um" ? "\xB5m" : this.source.unit);
+    }
+  }
+  snapshot() {
+    this.render();
+    return new Promise((resolve) => this.canvas.toBlob(resolve, "image/png"));
+  }
+};
+
 // tdr-app.mjs
 var el = (id) => document.getElementById(id);
 var all = (query) => [...document.querySelectorAll(query)];
@@ -60949,6 +61642,8 @@ var updateSectionFrame = 0;
 var changeId = 0;
 var field = null;
 var activeScale = null;
+var overview = true;
+var dimensionText = "";
 function status(message, error = false) {
   el("status").textContent = message;
   el("status").classList.toggle("error", error);
@@ -60993,6 +61688,17 @@ function selectRegion(region, point2 = null, value = NaN) {
   scene.setHighlight(selected);
   el("pick-title").textContent = region.name;
   el("pick-details").textContent = (region.type === 0 ? region.material + " \xB7 \u6750\u6599\u5206\u533A" : materialLabel(region.material)) + " \xB7 " + count.format(region.vertices.length) + " \u4E2A\u9876\u70B9";
+  if (region.vertices.length) {
+    const axisCount = geometry.dimension;
+    const min = Array(axisCount).fill(Infinity), max = Array(axisCount).fill(-Infinity);
+    for (const id of region.vertices) for (let axis = 0; axis < axisCount; axis++) {
+      const v = geometry.vertices[3 * id + axis];
+      min[axis] = Math.min(min[axis], v);
+      max[axis] = Math.max(max[axis], v);
+    }
+    const extents = max.map((hi, i) => "XYZ"[i] + " " + fmt(hi - min[i], 7)).join(" \xB7 ");
+    el("pick-details").append(node("span", "region-extents", "\u533A\u57DF\u539F\u59CB\u5C3A\u5BF8\u3000" + extents + "\u3000" + units(geometry.unit)));
+  }
   const message = point2 ? point2.map((x, i) => "XYZ"[i] + " " + fmt(x, 7)).slice(0, geometry.dimension).join(" \xB7 ") + " " + units(geometry.unit) : "";
   const result = Number.isFinite(value) && field ? field.name + " " + fmt(value, 7) + " " + field.unit : "";
   el("pick-coords").textContent = [message, result].filter(Boolean).join("  |  ");
@@ -61101,6 +61807,48 @@ function setMeasure(active) {
     el("pick-coords").textContent = "";
     el("contact-values").replaceChildren();
   } else resetHint();
+}
+function updateDisplayControls() {
+  pressed(el("overview"), overview);
+  pressed(el("native-scale"), !overview);
+  el("overview-note").hidden = !overview;
+  el("measure").disabled = overview || !!scene.isCanvas;
+  el("cut").disabled = overview || !!scene.isCanvas || geometry.dimension !== 3;
+  el("focus-detail").hidden = overview || !scene.detailBox;
+  el("scale-hud").hidden = overview || !!scene.isCanvas;
+  el("axis-hud").hidden = !!scene.isCanvas;
+  for (const button of all("[data-view]")) {
+    button.disabled = geometry.dimension < 3 ? button.dataset.view !== "xy" : !!scene.isCanvas && button.dataset.view === "iso";
+  }
+  for (const button of all("[data-mesh-mode]")) {
+    button.title = scene.isCanvas && button.dataset.meshMode !== "surface" ? "\u663E\u793A\u6295\u5F71\u53EF\u89C1\u7684\u5916\u8868\u9762\u7F51\u683C" : "";
+  }
+  updateViewButtons(scene.view ?? (geometry.dimension === 3 ? "iso" : "xy"));
+}
+function changeScale(next) {
+  if (!geometry) return;
+  setMeasure(false);
+  if (isPressed(el("cut"))) {
+    pressed(el("cut"), false);
+    el("section-pop").hidden = el("stage-note").hidden = true;
+    scene.setSection(null, false);
+  }
+  overview = next;
+  scene.setOverview(next);
+  scene.fit();
+  el("framing").textContent = next ? "\u7ED3\u6784\u6982\u89C8 \xB7 \u793A\u610F\u6BD4\u4F8B" : "\u771F\u5B9E\u6BD4\u4F8B \xB7 \u5168\u8C8C";
+  updateDisplayControls();
+}
+function showDimensions(spans) {
+  const unit = units(geometry.unit) || "\u6587\u4EF6\u5750\u6807\u5355\u4F4D";
+  const rows = spans.slice(0, geometry.dimension).map((span, i) => {
+    const axis = "XYZ"[i], value = fmt(span, 7) + " " + unit;
+    const row = node("div");
+    row.append(node("dt", "", axis), node("dd", "", value));
+    return { row, label: axis + " " + value };
+  });
+  el("dimension-values").replaceChildren(...rows.map(({ row }) => row));
+  dimensionText = rows.map(({ label }) => label).join("  \xB7  ");
 }
 function prepareSection(resetPosition = true) {
   const limits = scene.nativeBounds;
@@ -61220,9 +61968,8 @@ function renderGeometry(index) {
   const hasMaterial = geometry.regions.some((region) => region.type === 0 && region.elementCount > 0);
   visible = new Set(geometry.regions.filter((region) => !hasMaterial || region.type !== 2).map((region) => region.id));
   if (!meshDisplayChosen) scene.meshMode = "surface";
-  scene.setGeometry(geometry, (region) => visible.has(region.id));
-  el("focus-detail").hidden = !scene.detailBox;
-  el("framing").textContent = scene.detailBox ? "\u7F51\u683C\u5BC6\u96C6\u533A" : "\u5168\u8C8C";
+  scene.setGeometry(geometry, (region) => visible.has(region.id), overview);
+  el("framing").textContent = overview ? "\u7ED3\u6784\u6982\u89C8 \xB7 \u793A\u610F\u6BD4\u4F8B" : scene.detailBox ? "\u7F51\u683C\u5BC6\u96C6\u533A" : "\u771F\u5B9E\u6BD4\u4F8B \xB7 \u5168\u8C8C";
   setMeasure(false);
   const spans = scene.nativeBounds.max.clone().sub(scene.nativeBounds.min).toArray();
   clipAxis = spans.indexOf(Math.min(...spans.filter((span) => span > 0)));
@@ -61232,12 +61979,8 @@ function renderGeometry(index) {
   el("clip-only").checked = false;
   el("stage-note").hidden = true;
   pressed(el("cut"), false);
-  el("cut").disabled = geometry.dimension < 3;
-  all("[data-view]").forEach((button) => {
-    button.disabled = geometry.dimension < 3 && button.dataset.view !== "xy";
-  });
-  updateViewButtons(geometry.dimension === 3 ? "iso" : "xy");
-  el("gesture-help").textContent = geometry.dimension === 3 ? "\u62D6\u52A8\u65CB\u8F6C \xB7 \u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : "\u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E";
+  updateDisplayControls();
+  el("gesture-help").textContent = scene.isCanvas ? "\u6B63\u4EA4\u6295\u5F71 \xB7 \u62D6\u52A8\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : geometry.dimension === 3 ? "\u62D6\u52A8\u65CB\u8F6C \xB7 \u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : "\u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E";
   el("scene-title").textContent = opened.name;
   const elementCount = geometry.regions.reduce((n, region) => n + region.elementCount, 0);
   let faceText = count.format(elementCount) + " \u4E2A\u5355\u5143";
@@ -61245,7 +61988,7 @@ function renderGeometry(index) {
   else if (geometry.nativeFaceCount) faceText = count.format(geometry.nativeFaceCount) + " \u4E2A\u539F\u751F\u8FB9\u754C\u9762";
   const kind = geometry.geometryType === 0 ? "\u8FB9\u754C\u7F51\u683C" : tetrahedra ? "\u4F53\u7F51\u683C" : "\u7F51\u683C";
   el("scene-summary").textContent = geometry.dimension + "D " + kind + " \xB7 " + count.format(geometry.vertexCount) + " \u4E2A\u9876\u70B9 \xB7 " + faceText;
-  el("bounds").textContent = spans.slice(0, geometry.dimension).map((n) => fmt(n, 4)).join(" \xD7 ") + " " + units(geometry.unit);
+  showDimensions(spans);
   updateVisibility();
   initFields();
   updateMeshButtons();
@@ -61270,13 +62013,30 @@ async function decode(bytes, loadNumber) {
 }
 async function loadFile(file) {
   const number = ++changeId;
+  let phase = "\u8BFB\u53D6";
+  el("stage-error").hidden = true;
+  el("stage").setAttribute("aria-busy", "true");
   status("\u6B63\u5728\u672C\u5730\u8BFB\u53D6 " + file.name + "\u2026");
   const time = performance.now();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (number !== changeId) return;
+    phase = "\u89E3\u6790";
     const parsed = await decode(bytes, number);
     if (number !== changeId) return;
+    phase = "\u663E\u793A";
+    status("\u5DF2\u8BFB\u53D6 " + file.name + "\uFF0C\u6B63\u5728\u6784\u5EFA\u89C6\u56FE\u2026");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (number !== changeId) return;
+    const stage = el("stage");
+    if (!scene) {
+      try {
+        scene = new TdrScene(stage, el("axis-hud"), el("scale-hud"), pickResult);
+      } catch (error) {
+        console.info("WebGL unavailable; using software projection.", error.message);
+        scene = new CanvasTdrScene(stage, el("axis-hud"), el("scale-hud"), pickResult);
+      }
+    }
     opened = file;
     data = parsed;
     el("geo-select").replaceChildren(...data.objects.map((item, i) => option(i, item.name)));
@@ -61284,17 +62044,22 @@ async function loadFile(file) {
     el("tools").hidden = el("side").hidden = false;
     renderGeometry(0);
     el("stage-empty").hidden = true;
-    for (const id of ["scene-label", "axis-hud", "scale-hud", "gesture-help"]) el(id).hidden = false;
-    status(data.format + " TDR \xB7 \u672C\u673A\u8BFB\u53D6 " + Math.round(performance.now() - time) + " ms");
+    el("scene-label").hidden = el("gesture-help").hidden = false;
+    status(data.format + " TDR \xB7 \u672C\u673A\u5BFC\u5165 " + Math.round(performance.now() - time) + " ms" + (scene.isCanvas ? " \xB7 \u5F53\u524D\u6D4F\u89C8\u5668\u4F7F\u7528\u4E8C\u7EF4\u6295\u5F71" : ""));
   } catch (error) {
     if (number !== changeId) return;
-    status("\u8BFB\u53D6 " + file.name + " \u5931\u8D25 \xB7 " + (error.message || error), true);
+    const message = phase + " " + file.name + " \u5931\u8D25 \xB7 " + (error.message || error);
+    el("stage-error").hidden = false;
+    el("stage-error").textContent = message;
+    status(message, true);
+  } finally {
+    if (number === changeId) el("stage").setAttribute("aria-busy", "false");
   }
 }
 async function savePng() {
   if (!geometry) return;
   const name = opened.name.replace(/\.tdr$/i, "");
-  const legend = field && activeScale && scene.meshMode !== "wire" ? el("legend-title").textContent + "  " + el("legend-low").textContent + " \u2014 " + el("legend-high").textContent : el("bounds").textContent;
+  const legend = field && activeScale && scene.meshMode !== "wire" ? el("legend-title").textContent + "  " + el("legend-low").textContent + " \u2014 " + el("legend-high").textContent : dimensionText;
   const blob = await scene.snapshot();
   if (!blob) {
     status("\u5F53\u524D\u6D4F\u89C8\u5668\u65E0\u6CD5\u5BFC\u51FA PNG\u3002", true);
@@ -61302,7 +62067,7 @@ async function savePng() {
   }
   const bitmap = await createImageBitmap(blob);
   const canvas = document.createElement("canvas");
-  const footer = 44;
+  const footer = overview ? 66 : 44;
   canvas.width = bitmap.width;
   canvas.height = bitmap.height + footer;
   const ctx = canvas.getContext("2d");
@@ -61312,9 +62077,13 @@ async function savePng() {
   ctx.fillRect(0, canvas.height - footer, canvas.width, footer);
   ctx.fillStyle = "#e5eff6";
   ctx.font = "15px system-ui";
-  ctx.fillText(name, 15, canvas.height - 17);
+  ctx.fillText(name, 15, canvas.height - footer + 26);
   ctx.font = "12px system-ui";
-  ctx.fillText(legend, Math.max(canvas.width / 2, canvas.width - ctx.measureText(legend).width - 16), canvas.height - 17);
+  const label = overview ? "\u7ED3\u6784\u6982\u89C8 \xB7 \u793A\u610F\u6BD4\u4F8B\u3000|\u3000\u539F\u59CB\u5C3A\u5BF8\u3000" + dimensionText : legend;
+  if (overview) {
+    if (field && activeScale) ctx.fillText(legend, canvas.width / 2, canvas.height - footer + 26, canvas.width / 2 - 15);
+    ctx.fillText(label, 15, canvas.height - 15, canvas.width - 30);
+  } else ctx.fillText(label, Math.max(canvas.width / 2, canvas.width - ctx.measureText(label).width - 16), canvas.height - 17);
   canvas.toBlob((image) => {
     if (!image) return;
     const url = URL.createObjectURL(image);
@@ -61326,8 +62095,8 @@ async function savePng() {
   }, "image/png");
 }
 try {
-  const stage = el("stage");
-  scene = new TdrScene(stage, el("axis-hud"), el("scale-hud"), pickResult);
+  el("overview").addEventListener("click", () => changeScale(true));
+  el("native-scale").addEventListener("click", () => changeScale(false));
   el("save-tdr").addEventListener("click", () => {
     if (!opened) return;
     const url = URL.createObjectURL(opened);
@@ -61336,12 +62105,6 @@ try {
     link.download = opened.name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
-  });
-  el("open-file").addEventListener("click", () => el("file-input").click());
-  el("file-input").addEventListener("change", (event) => {
-    const file = event.target.files[0];
-    if (file) loadFile(file);
-    event.target.value = "";
   });
   el("geo-select").addEventListener("change", (e) => renderGeometry(Number(e.target.value)));
   all("[data-view]").forEach((button) => button.addEventListener("click", () => {
@@ -61416,25 +62179,10 @@ try {
   for (const id of ["field-component", "field-scale"]) el(id).addEventListener("change", () => setFieldRange(true));
   el("apply-range").addEventListener("click", () => setFieldRange(false));
   el("auto-range").addEventListener("click", () => setFieldRange(true));
-  window.addEventListener("dragover", (event) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    stage.classList.add("drop-active");
-  });
-  window.addEventListener("dragleave", (event) => {
-    if (!event.relatedTarget) stage.classList.remove("drop-active");
-  });
-  window.addEventListener("drop", (event) => {
-    stage.classList.remove("drop-active");
-    const file = event.dataTransfer.files[0];
-    if (!file) return;
-    event.preventDefault();
-    loadFile(file);
-  });
+  window.tdrImport.connect(loadFile);
 } catch (error) {
   el("stage-error").hidden = false;
-  el("stage-error").textContent = "\u5F53\u524D\u6D4F\u89C8\u5668\u65E0\u6CD5\u542F\u52A8 WebGL\u3002\u8BF7\u7528\u542F\u7528\u4E86\u56FE\u5F62\u52A0\u901F\u7684 Edge\u3001Chrome \u6216 Safari \u6253\u5F00\u6B64\u6587\u4EF6\u3002";
+  el("stage-error").textContent = "\u67E5\u770B\u5668\u542F\u52A8\u5931\u8D25 \xB7 " + error.message;
   status(error.message || String(error), true);
 }
 /*! Bundled license information:
