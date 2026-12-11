@@ -125,6 +125,13 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
   position: absolute; right: 13px; bottom: 12px;
   width: 54px; height: 54px; pointer-events: none;
 }
+.orbit-center {
+  position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+  width: 22px; height: 22px; border: 2px solid #dcfff4; border-radius: 50%;
+  background: radial-gradient(circle, #dcfff4 2px, transparent 3px);
+  box-shadow: 0 0 0 2px #132538;
+  opacity: 0; pointer-events: none;
+}
 .stage-note {
   position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);
   color: #d6e6ed; background: #0c1c2ae6; padding: 5px 9px; border: 1px solid #355367;
@@ -269,6 +276,7 @@ main { max-width: 1560px; margin: auto; padding: 20px 24px 12px; }
         <div id="scene-label" class="scene-label" hidden><strong id="scene-title"></strong><span id="scene-summary"></span><span id="framing"></span></div>
         <div id="scale-hud" class="scale-hud" hidden></div>
         <canvas class="axis-hud" id="axis-hud" width="54" height="54" aria-hidden="true" hidden></canvas>
+        <span class="orbit-center" id="orbit-center" aria-hidden="true"></span>
         <div id="stage-note" class="stage-note" hidden></div>
         <div id="legend" class="legend" hidden>
           <div id="legend-title" class="legend-title"></div>
@@ -60709,6 +60717,7 @@ var TdrScene = class {
     this.pins = [];
     const canvas = this.renderer.domElement;
     let clickStart;
+    let lastPick;
     canvas.addEventListener("pointerdown", (ev) => {
       if (ev.button === 0 && ev.isPrimary) clickStart = [ev.clientX, ev.clientY];
     });
@@ -60716,11 +60725,22 @@ var TdrScene = class {
       if (clickStart && Math.hypot(ev.clientX - clickStart[0], ev.clientY - clickStart[1]) >= 5) clickStart = null;
     });
     canvas.addEventListener("pointerup", (ev) => {
-      if (clickStart && ev.isPrimary && ev.button === 0 && Math.hypot(ev.clientX - clickStart[0], ev.clientY - clickStart[1]) < 5) this.pick(ev);
+      lastPick = null;
+      if (clickStart && ev.isPrimary && ev.button === 0 && Math.hypot(ev.clientX - clickStart[0], ev.clientY - clickStart[1]) < 5) {
+        lastPick = this.pick(ev);
+      }
       clickStart = null;
     });
     canvas.addEventListener("pointercancel", () => {
       clickStart = null;
+    });
+    canvas.addEventListener("dblclick", () => {
+      if (!lastPick || !this.controls.enableRotate || this.measure) return;
+      this.camera.position.add(lastPick.clone().sub(this.controls.target));
+      this.controls.target.copy(lastPick);
+      this.controls.update();
+      this.onPick({ orbitCenter: true });
+      this.draw();
     });
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -61237,11 +61257,11 @@ var TdrScene = class {
     const hit = hits.find((entry) => entry.distance - hits[0].distance < 1e-10 && entry.object.userData.part.region.contact) ?? hits[0];
     if (!hit) return;
     const part = hit.object.userData.part;
+    if (hit.object.isPoints) hit.point.fromBufferAttribute(hit.object.geometry.getAttribute("position"), hit.index);
     if (this.overview) {
       this.onPick({ region: part.region, position: null, value: NaN });
-      return;
+      return hit.point;
     }
-    if (hit.object.isPoints) hit.point.fromBufferAttribute(hit.object.geometry.getAttribute("position"), hit.index);
     const position = hit.point.clone().multiplyScalar(this.span).add(this.center).toArray();
     if (this.measure) {
       if (this.pins.length === 2) this.clearPins();
@@ -61300,6 +61320,7 @@ var TdrScene = class {
       this.onPick({ region: part.region, position, value });
     }
     this.draw();
+    return hit.point;
   }
   snapshot() {
     this.renderer.render(this.scene, this.camera);
@@ -61706,6 +61727,15 @@ function selectRegion(region, point2 = null, value = NaN) {
   if (!el("materials").hidden) renderRegions();
 }
 function pickResult(result) {
+  if (result.orbitCenter) {
+    const marker = el("orbit-center");
+    for (const animation of marker.getAnimations()) animation.cancel();
+    marker.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 0, offset: 1 }], {
+      duration: 850,
+      easing: "ease-out"
+    });
+    return;
+  }
   if ("measurement" in result) {
     el("contact-values").replaceChildren();
     el("pick-title").textContent = "\u4E24\u70B9\u76F4\u7EBF\u8DDD\u79BB";
@@ -61980,7 +62010,7 @@ function renderGeometry(index) {
   el("stage-note").hidden = true;
   pressed(el("cut"), false);
   updateDisplayControls();
-  el("gesture-help").textContent = scene.isCanvas ? "\u6B63\u4EA4\u6295\u5F71 \xB7 \u62D6\u52A8\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : geometry.dimension === 3 ? "\u62D6\u52A8\u65CB\u8F6C \xB7 \u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : "\u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E";
+  el("gesture-help").textContent = scene.isCanvas ? "\u6B63\u4EA4\u6295\u5F71 \xB7 \u62D6\u52A8\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : geometry.dimension === 3 ? "\u62D6\u52A8\u65CB\u8F6C \xB7 \u53CC\u51FB\u8BBE\u65CB\u8F6C\u4E2D\u5FC3 \xB7 \u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E" : "\u53F3\u952E\u5E73\u79FB \xB7 \u6EDA\u8F6E\u7F29\u653E";
   el("scene-title").textContent = opened.name;
   const elementCount = geometry.regions.reduce((n, region) => n + region.elementCount, 0);
   let faceText = count.format(elementCount) + " \u4E2A\u5355\u5143";
